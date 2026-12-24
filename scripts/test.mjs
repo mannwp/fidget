@@ -273,7 +273,7 @@ jobs.push(["hero does not flash", async () => {
         const px = c.getContext("2d").getImageData(0, 150, c.width, 160).data;
         let ink = 0;
         for (let i = 3; i < px.length; i += 4) ink += px[i];
-        globalThis.seen.push({ ink, lost: !!ball.style.width && !ball.style.transform });
+        globalThis.seen.push({ ink, wide: c.width > 1000, lost: !!ball.style.width && !ball.style.transform });
       }
       requestAnimationFrame(() => { const m = new MessageChannel(); m.port1.onmessage = look; m.port2.postMessage(0); });
     };
@@ -289,7 +289,35 @@ jobs.push(["hero does not flash", async () => {
   const full = seen.findIndex((s) => s.ink > 0) + 30;
   const loss = Math.max(...seen.slice(full + 1).map((s, i) => 1 - s.ink / seen[full + i].ink));
   assert.ok(loss < 0.15, `${Math.round(loss * 100)}% of the ink went in one frame`);
+  // A word that starts on a phone and gets wider is as full as one that starts wide. A slow machine thins it out after
+  // the first second, so this widens it before that and takes the most ink of any frame.
+  const inkiest = () => p.evaluate(() => Math.max(...globalThis.seen.filter((s) => s.wide).map((s) => s.ink)));
+  const wide = await inkiest();
+  await p.setViewportSize({ width: 390, height: 850 });
+  await p.goto(base);
+  await p.waitForFunction(() => globalThis.seen.length > 1);
+  await p.setViewportSize({ width: 1280, height: 850 });
+  await eventually(async () => {
+    const widened = (await inkiest()) / wide;
+    assert.ok(widened > 0.6, `only ${Math.round(widened * 100)}% of the ink after getting wider`);
+  }, 10000);
   await context.close();
+}]);
+jobs.push(["selected text shows on light and dark", async () => {
+  const { page: p, close } = await open("/");
+  const marks = await p.evaluate(() => [".tile[data-slug=ferrofluid-button] .tag p", ".tile[data-slug=prism-slider] .tag p", ".agents h2", ".agents pre code", ".agents .btn.light"].map((q) => {
+    const el = document.querySelector(q), { backgroundColor, color } = getComputedStyle(el, "::selection");
+    return [backgroundColor, color].map((c) => (c.match(/[\d.]+/g).slice(0, 3).reduce((a, n) => a + +n, 0) > 380 ? "light" : "dark")).join(" under ");
+  }));
+  assert.deepEqual(marks, ["dark under light", "light under dark", "light under dark", "light under dark", "dark under light"]);
+  await close();
+  const dark = await open("/c/blown-fuse");
+  assert.deepEqual(await dark.page.evaluate(() => [getComputedStyle(document.querySelector(".big")).backgroundColor, getComputedStyle(document.querySelector(".fg-fuse-title"), "::selection").backgroundColor]), ["rgb(23, 24, 28)", "rgb(242, 241, 238)"], "a dark part on its own page");
+  await dark.close();
+  // The letters you see are drawn. The ones in the field have to stay hidden, whatever colour the page gives selected text.
+  const press = await open("/c/letterpress-field");
+  assert.equal(await press.page.evaluate(() => getComputedStyle(document.querySelector(".fg-press input"), "::selection").color), "rgba(0, 0, 0, 0)");
+  await press.close();
 }]);
 jobs.push(["search words", () => {
   const { find, meant } = finder(catalog.map((p) => ({ slug: p.slug, type: p.type.toLowerCase(), ...wordsOf(p) })));
