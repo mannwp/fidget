@@ -1,19 +1,19 @@
 "use client";
 import { useEffect, useRef, type ButtonHTMLAttributes, type PointerEvent, type PointerEventHandler } from "react";
-import { clamp, spring, useLoop, type Spring } from "@/lib/fidget";
+import { calm, spring, useLoop, type Spring } from "@/lib/fidget";
 import { shade } from "@/lib/fidget-gl";
 
 export interface FerrofluidButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  /** Longest spike in pixels. Default 24. */
+  /** Longest spike in pixels. Default 24. The canvas reaches past the button, so give the parent of a full-width one overflow-x: clip. */
   reach?: number;
   /** How far away, in pixels, the pointer starts to pull. Default 90. */
   range?: number;
 }
 
-const PAD = 40;
 
 /** A call to action poured from ferrofluid. Your pointer is the magnet. */
 export function FerrofluidButton({ reach = 24, range = 90, children, className, type = "button", ...rest }: FerrofluidButtonProps) {
+  const pad = Math.max(40, Math.ceil(reach * 1.25) + 10); // room for the spikes, which overshoot a little
   const root = useRef<HTMLButtonElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const x = useRef<Spring>({ x: 0, v: 0 });
@@ -39,7 +39,7 @@ export function FerrofluidButton({ reach = 24, range = 90, children, className, 
     },
     () => {
       if (canvas.current)
-        shade(canvas.current, FRAG, { mouse: [x.current.x + PAD, y.current.x + PAD], pull: Math.max(0, pull.current.x), reach, ring: ring.current, press: press.current.x });
+        shade(canvas.current, FRAG, { PAD: pad, mouse: [x.current.x + pad, y.current.x + pad], pull: Math.max(0, pull.current.x), reach, ring: ring.current, press: press.current.x });
     },
   );
 
@@ -48,7 +48,7 @@ export function FerrofluidButton({ reach = 24, range = 90, children, className, 
       const b = root.current?.getBoundingClientRect();
       if (!b || e.pointerType === "touch") return;
       const far = Math.hypot(Math.max(b.left - e.clientX, 0, e.clientX - b.right), Math.max(b.top - e.clientY, 0, e.clientY - b.bottom));
-      const to = far < range ? Math.pow(1 - far / range, 1.25) : 0;
+      const to = far < range && !root.current!.matches(":disabled") ? Math.pow(1 - far / range, 1.25) : 0;
       if (!to && !want.current.pull) return;
       if (pull.current.x < 0.02) {
         x.current.x = e.clientX - b.left;
@@ -61,10 +61,16 @@ export function FerrofluidButton({ reach = 24, range = 90, children, className, 
       want.current.pull = 0;
       wake();
     };
+    const up = () => {
+      want.current.press = 0;
+      wake();
+    };
     addEventListener("pointermove", near, { passive: true });
+    addEventListener("pointerup", up);
     document.documentElement.addEventListener("pointerleave", gone);
     return () => {
       removeEventListener("pointermove", near);
+      removeEventListener("pointerup", up);
       document.documentElement.removeEventListener("pointerleave", gone);
     };
   }, [range, wake]);
@@ -76,22 +82,21 @@ export function FerrofluidButton({ reach = 24, range = 90, children, className, 
       const b = e.currentTarget.getBoundingClientRect();
       x.current.x = want.current.x = e.clientX - b.left;
       y.current.x = want.current.y = e.clientY - b.top;
-    } else if (press.current.x > 0.2) ring.current = 0;
+    } else if (press.current.x > 0.2 && !calm()) ring.current = 0;
     if (e.pointerType === "touch") want.current.pull = to;
     wake();
   };
   return (
     <button {...rest} ref={root} type={type} className={`fg-ferro ${className ?? ""}`} onPointerDown={down(1, rest.onPointerDown)} onPointerUp={down(0, rest.onPointerUp)} onPointerCancel={down(0, rest.onPointerCancel)}>
       <style href="fg-ferro" precedence="fidget">{css}</style>
-      <canvas ref={canvas} aria-hidden="true" />
+      <canvas ref={canvas} aria-hidden="true" style={{ inset: -pad, width: `calc(100% + ${pad * 2}px)`, height: `calc(100% + ${pad * 2}px)` }} />
       <span>{children}</span>
     </button>
   );
 }
 
 const FRAG = `
-uniform vec2 mouse;uniform float pull,reach,ring,press;
-const float PAD=${PAD}.;
+uniform vec2 mouse;uniform float pull,reach,ring,press,PAD;
 vec2 half_;float rr,A;
 // Distance along the outline of the pill, so spikes stand square to its edge.
 float along(vec2 q){
@@ -160,8 +165,8 @@ void main(){
 }`;
 
 const css = `
-.fg-ferro{appearance:none;position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:0 30px;border:0;border-radius:99px;background:none;color:#fff;font-family:inherit;font-size:16px;font-weight:550;letter-spacing:-.005em;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-.fg-ferro canvas{position:absolute;z-index:-1;inset:-${PAD}px;width:calc(100% + ${PAD * 2}px);height:calc(100% + ${PAD * 2}px);pointer-events:none}
+.fg-ferro{appearance:none;position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:14px 30px;border:0;border-radius:99px;background:#08080a;color:#fff;font-family:inherit;font-size:16px;font-weight:550;letter-spacing:-.005em;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.fg-ferro canvas{position:absolute;z-index:-1;pointer-events:none}
 .fg-ferro span{pointer-events:none}
 .fg-ferro:focus-visible{outline:2px solid #14151a;outline-offset:5px}
 .fg-ferro:disabled{opacity:.4;pointer-events:none}

@@ -3,10 +3,17 @@ import { BarrierStepper } from "@/components/fidget/barrier-stepper";
 import { DarkroomImage } from "@/components/fidget/darkroom-image";
 import { FerrofluidButton } from "@/components/fidget/ferrofluid-button";
 import { FrostProgress } from "@/components/fidget/frost-progress";
+import { HarpChart } from "@/components/fidget/harp-chart";
 import { HighlighterCalendar } from "@/components/fidget/highlighter-calendar";
 import { IronFilings } from "@/components/fidget/iron-filings";
 import { LenticularCompare } from "@/components/fidget/lenticular-compare";
+import { LetterpressField } from "@/components/fidget/letterpress-field";
 import { MercurySwitch } from "@/components/fidget/mercury-switch";
+import { PrismSlider } from "@/components/fidget/prism-slider";
+import { RopePassword } from "@/components/fidget/rope-password";
+import { toast, VellumToasts } from "@/components/fidget/vellum-toasts";
+import { WaxSeal } from "@/components/fidget/wax-seal";
+import { CrystalButton } from "@/components/fidget/crystal-button";
 
 const grey = { src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='331'%3E%3Crect width='480' height='331' fill='%23888'/%3E%3C/svg%3E", alt: "Grey" };
 const calls: Record<string, unknown[]> = {};
@@ -15,7 +22,7 @@ const log = (name: string) => (v?: unknown) => void (calls[name] ??= []).push(v)
 /** What the demos cannot show: callbacks, a parent that says no, and props that change later. Only scripts/test.mjs opens it. */
 export default function Checks() {
   const [b, setB] = useState(false);
-  Object.assign(globalThis, { calls });
+  Object.assign(globalThis, { calls, toast });
   return (
     <div>
       <button type="button" id="change" onClick={() => setB(true)}>Change the props</button>
@@ -28,6 +35,23 @@ export default function Checks() {
       {[0.2, 0.23, 0.26, 0.29, 0.32, 0.35].map((s) => (
         <DarkroomImage key={s} src="/demo/tetons.webp" alt="" width={100} height={80} seconds={s} onDeveloped={() => log("darkroom")(s)} />
       ))}
+      <div id="odd">
+        <BarrierStepper label="Below" min={5} max={9} onChange={log("below")} />
+        <PrismSlider label="Tiny" max={1} step={0.1} />
+        <PrismSlider label="Not a number" value={b ? 60 : NaN} />
+        <div id="harp"><HarpChart label="Shorter" data={["M", "T", "W", "T", "F", "S", "S"].slice(0, b ? 3 : 7).map((d, i) => ({ label: d, value: i }))} /></div>
+        <HarpChart label="Empty" data={[]} />
+        <HighlighterCalendar label="Gold" month="2027-04" ink="gold" />
+        <div id="crystal"><CrystalButton seconds={0.3} reset={200} onConfirm={log("crystal")}>Hold</CrystalButton></div>
+      </div>
+      <form id="form" onSubmit={(e) => e.preventDefault()}>
+        <LetterpressField label="Name" defaultValue="Ines" />
+        <LetterpressField label="Pin" type="password" defaultValue="hunter2" />
+        <RopePassword label="Password" />
+        <WaxSeal label="Agree" />
+        <button type="reset">Reset</button>
+      </form>
+      <VellumToasts />
       <div id="lenti"><LenticularCompare label="Ribs" before={grey} after={grey} /></div>
     </div>
   );

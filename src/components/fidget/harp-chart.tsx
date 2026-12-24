@@ -11,7 +11,7 @@ export interface HarpChartProps {
   data: HarpPoint[];
   /** What the chart shows, for screen readers. */
   label: string;
-  /** Formats values. Default: locale number. */
+  /** Formats values. Default: English number format, because the server cannot know the visitor's. */
   format?: (value: number) => string;
   /** Pixels between strings. Default 5. */
   spacing?: number;
@@ -26,12 +26,24 @@ const [TOP, BOTTOM] = [56, 34];
 const SCALE = [0, 2, 4, 7, 9];
 
 /** An area chart strung like a harp. Run the pointer across and the values ring. */
-export function HarpChart({ data, label, format = (v) => v.toLocaleString(), spacing = 5, sound = false, accent = "#e5391f", className }: HarpChartProps) {
+export function HarpChart(props: HarpChartProps) {
+  // Data is often still on its way, or has holes in it.
+  const data = props.data.filter((d) => Number.isFinite(d.value));
+  if (data.length > 1) return <Harp {...props} data={data} />;
+  return (
+    <div role="img" aria-label={props.label} className={`fg-harp ${props.className ?? ""}`}>
+      <style href="fg-harp" precedence="fidget">{css}</style>
+    </div>
+  );
+}
+
+function Harp({ data, label, format = (v) => v.toLocaleString("en"), spacing = 5, sound = false, accent = "#e5391f", className }: HarpChartProps) {
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const strings = useRef<{ a: number; t: number; dir: number }[]>([]);
   const last = useRef<number | null>(null);
-  const [at, setAt] = useState<number | null>(null);
+  const [held, setAt] = useState<number | null>(null);
+  const at = held === null ? null : Math.min(held, data.length - 1);
   const [size, setSize] = useState({ w: 520, h: 280 });
   const high = Math.max(...data.map((d) => d.value));
   const low = Math.min(0, ...data.map((d) => d.value));
@@ -117,7 +129,7 @@ export function HarpChart({ data, label, format = (v) => v.toLocaleString(), spa
     return () => ro.disconnect();
   }, []);
   useEffect(() => {
-    const n = Math.max(8, Math.round(size.w / spacing));
+    const n = Math.max(8, Math.round(size.w / Math.max(1, spacing)));
     if (strings.current.length !== n) strings.current = Array.from({ length: n }, () => ({ a: 0, t: 0, dir: 1 }));
   }, [size, spacing]);
 
@@ -142,6 +154,8 @@ export function HarpChart({ data, label, format = (v) => v.toLocaleString(), spa
     setAt(Math.round(u * (data.length - 1)));
     wake();
   };
+  // As many labels as there is room for.
+  const every = Math.ceil(data.length / Math.max(2, Math.floor(size.w / 48)));
   const point = at === null ? null : data[at];
   // Clear the tallest string under the number, not just the one being read.
   const crown = at === null ? 0 : Math.max(...[-34, -17, 0, 17, 34].map((d) => height(at / (data.length - 1) + d / size.w)));
@@ -149,14 +163,16 @@ export function HarpChart({ data, label, format = (v) => v.toLocaleString(), spa
     <div
       ref={root}
       className={`fg-harp ${className ?? ""}`}
+      onPointerDown={move}
       onPointerMove={move}
       onPointerLeave={() => {
         last.current = null;
-        setAt(null);
+        // Someone reading by keyboard keeps their place.
+        setAt((was) => (root.current?.contains(document.activeElement) ? was : null));
       }}
     >
       <style href="fg-harp" precedence="fidget">{css}</style>
-      <canvas ref={canvas} aria-hidden="true" />
+      <canvas ref={canvas} aria-hidden="true" onTransitionEnd={wake} />
       <input
         type="range"
         aria-label={label}
@@ -170,11 +186,12 @@ export function HarpChart({ data, label, format = (v) => v.toLocaleString(), spa
           pluck(Math.round((i / (data.length - 1)) * (strings.current.length - 1)), 5);
           wake();
         }}
+        onFocus={() => setAt((was) => was ?? data.length - 1)}
         onBlur={() => setAt(null)}
       />
       <ol aria-hidden="true">
         {data.map((d, i) => (
-          <li key={d.label} data-on={i === at || undefined}>{d.label}</li>
+          <li key={i} data-on={i === at || undefined} style={{ left: `${(i / (data.length - 1)) * 100}%`, translate: i ? (i < data.length - 1 ? "-50%" : "-100%") : undefined }}>{i % every ? "" : d.label}</li>
         ))}
       </ol>
       {point && at !== null && (
@@ -187,12 +204,12 @@ export function HarpChart({ data, label, format = (v) => v.toLocaleString(), spa
 }
 
 const css = `
-.fg-harp{position:relative;width:520px;max-width:100%;height:280px;touch-action:pan-y}
-.fg-harp canvas{position:absolute;inset:0;width:100%;height:100%}
+.fg-harp{direction:ltr;position:relative;width:520px;max-width:100%;height:280px;touch-action:pan-y}
+.fg-harp canvas{position:absolute;inset:0;width:100%;height:100%;transition:color .01s}
 .fg-harp input{appearance:none;position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}
 .fg-harp:has(input:focus-visible){outline:2px solid currentColor;outline-offset:8px;border-radius:4px}
-.fg-harp ol{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;margin:0;padding:0;list-style:none;font-size:14px;line-height:20px;pointer-events:none}
-.fg-harp li{opacity:.66}
+.fg-harp ol{position:absolute;left:0;right:0;bottom:0;height:20px;margin:0;padding:0;list-style:none;font-size:14px;line-height:20px;pointer-events:none}
+.fg-harp li{position:absolute;white-space:nowrap;opacity:.66}
 .fg-harp li[data-on]{opacity:1;font-weight:620}
 .fg-harp output{position:absolute;translate:-50% calc(-100% - 12px);font-size:22px;font-weight:620;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums;pointer-events:none;animation:fg-harp .16s}
 @keyframes fg-harp{from{opacity:0}}

@@ -86,7 +86,7 @@ export function FoggedSecret({ label, lines, columns = 2, fogs = 7, className }:
         for (let k = 0; k < (calm() ? 40 : 3); k++) {
           const n = calm() ? 40 : 3;
           const [a, b] = [spot(from + ((sweep.current - from) * k) / n), spot(from + ((sweep.current - from) * (k + 1)) / n)];
-          wipe(a[0], a[1], b[0], b[1], H / rows / 1.45);
+          wipe(a[0], a[1], b[0], b[1], H / rows / 1.35);
         }
         moving = true;
       }
@@ -119,7 +119,8 @@ export function FoggedSecret({ label, lines, columns = 2, fogs = 7, className }:
       if (!canvas.current || !scene.current || !clear.current.tex) return;
       const drops = new Float32Array(32);
       runs.current.slice(0, 8).forEach((d, i) => drops.set([d.x, d.y, d.r, 1], i * 4));
-      shade(canvas.current, FRAG, { drops }, { scene: scene.current, mask: clear.current.tex });
+      const drawn = shade(canvas.current, FRAG, { drops }, { scene: scene.current, mask: clear.current.tex });
+      root.current!.toggleAttribute("data-flat", !drawn);
     },
   );
 
@@ -147,12 +148,29 @@ export function FoggedSecret({ label, lines, columns = 2, fogs = 7, className }:
       g.font = `${type.fontWeight} ${type.fontSize} ${type.fontFamily}`;
       g.fillStyle = "#f6f8f9";
       g.textBaseline = "middle";
-      for (const li of ul.children as Iterable<HTMLElement> & HTMLCollection) g.fillText(li.textContent!, li.offsetLeft, li.offsetTop + li.offsetHeight / 2 + 1);
+      // One fillText per line on screen, so long secrets wrap in the picture where they wrap in the list.
+      const box = c.getBoundingClientRect();
+      const z = c.currentCSSZoom ?? 1;
+      const range = document.createRange();
+      for (const li of ul.children) {
+        const text = li.firstChild as Text | null;
+        if (!text) continue;
+        let line = { from: 0, x: 0, y: -1e9 };
+        for (let i = 0; i <= text.length; i++) {
+          range.setStart(text, Math.min(i, text.length - 1));
+          range.setEnd(text, Math.min(i + 1, text.length));
+          const r = range.getBoundingClientRect();
+          const y = (r.top - box.top) / z;
+          if (i < text.length && y < line.y + 2) continue;
+          if (i) g.fillText(text.data.slice(line.from, i), line.x, line.y);
+          line = { from: i, x: (r.left - box.left) / z, y: y + r.height / z / 2 + 1 };
+        }
+      }
       scene.current = { data: page, version: 0, mipmap: true };
       const [cw, ch] = [Math.ceil(w / CELL), Math.ceil(h / CELL)];
       if (clear.current.w !== cw || clear.current.h !== ch) {
         pace.current = patchy(cw, ch);
-        clear.current = { w: cw, h: ch, tex: { data: new Float32Array(cw * ch), width: cw, height: ch, version: 0 } };
+        clear.current = { w: cw, h: ch, tex: { data: new Float32Array(cw * ch).fill(root.current!.dataset.shown ? 1 : 0), width: cw, height: ch, version: 0 } };
       }
       wake();
     };
@@ -160,7 +178,11 @@ export function FoggedSecret({ label, lines, columns = 2, fogs = 7, className }:
     document.fonts?.ready.then(paint);
     const ro = new ResizeObserver(paint);
     ro.observe(root.current!);
-    return () => ro.disconnect();
+    addEventListener("resize", paint); // zoom changes the pixel ratio, not the box
+    return () => {
+      ro.disconnect();
+      removeEventListener("resize", paint);
+    };
   }, [lines, columns, wake]);
 
   const at = (e: React.PointerEvent) => {
@@ -175,6 +197,7 @@ export function FoggedSecret({ label, lines, columns = 2, fogs = 7, className }:
       className={`fg-fog ${className ?? ""}`}
       data-shown={shown || undefined}
       onPointerMove={(e) => {
+        if (!e.isPrimary) return;
         const p = at(e);
         const from = last.current ?? p;
         wipe(from.x, from.y, p.x, p.y, 17);
@@ -197,7 +220,7 @@ export function FoggedSecret({ label, lines, columns = 2, fogs = 7, className }:
         aria-pressed={shown}
         aria-label={`Show ${label}`}
         onClick={() => {
-          if (!shown) sweep.current = 0;
+          sweep.current = shown ? 1 : 0;
           hurry.current = shown;
           setShown(!shown);
         }}
@@ -205,7 +228,7 @@ export function FoggedSecret({ label, lines, columns = 2, fogs = 7, className }:
         <svg viewBox="0 0 20 20" aria-hidden="true">
           <path d="M2 10s3-5.2 8-5.2S18 10 18 10s-3 5.2-8 5.2S2 10 2 10Z" />
           <circle cx="10" cy="10" r="2.3" />
-          <path className="off" d="M4 16.5 16 3.5" />
+          <path className="fg-fog-off" d="M4 16.5 16 3.5" />
         </svg>
       </button>
     </div>
@@ -248,15 +271,16 @@ void main(){
 const css = `
 .fg-fog{position:relative;isolation:isolate;width:400px;max-width:100%;border-radius:18px;overflow:hidden;background:#1a2329;box-shadow:0 0 0 1px #0000001a,0 18px 40px -18px #0b141a80;touch-action:pan-y;cursor:default}
 .fg-fog canvas{position:absolute;inset:0;z-index:-1;width:100%;height:100%}
-.fg-fog ul{display:grid;grid-template-columns:repeat(var(--columns),1fr);gap:13px 20px;margin:0;padding:30px 64px 30px 30px;list-style:none;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:16px;font-weight:500;line-height:1.5;color:#0000;user-select:none;-webkit-user-select:none}
+.fg-fog ul{display:grid;grid-template-columns:repeat(var(--columns),minmax(0,1fr));gap:13px 20px;margin:0;padding:30px 64px 30px 30px;list-style:none;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:16px;font-weight:500;line-height:1.5;color:#0000;user-select:none;-webkit-user-select:none}
 .fg-fog[data-shown] ul{user-select:text;-webkit-user-select:text}
-.fg-fog li{white-space:nowrap}
+.fg-fog[data-flat][data-shown] ul{color:#f6f8f9}
+.fg-fog li{overflow-wrap:anywhere}
 .fg-fog li::selection{background:#ffffff40}
 .fg-fog button{appearance:none;position:absolute;top:12px;right:12px;width:40px;height:40px;padding:10px;border:0;border-radius:12px;background:#0d141999;color:#f3f6f7;cursor:pointer;transition:background .2s,scale .16s}
 .fg-fog button:active{scale:.94}
 .fg-fog svg{display:block;width:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}
-.fg-fog .off{stroke-dasharray:18;transition:stroke-dashoffset .3s cubic-bezier(.3,.7,.3,1)}
-.fg-fog[data-shown] .off{stroke-dashoffset:18}
+.fg-fog .fg-fog-off{stroke-dasharray:18;transition:stroke-dashoffset .3s cubic-bezier(.3,.7,.3,1)}
+.fg-fog[data-shown] .fg-fog-off{stroke-dashoffset:18}
 .fg-fog button:focus-visible{outline:2px solid #fff;outline-offset:-4px}
 @media (hover:hover){.fg-fog button:hover{background:#0d1419d9}}
 @media (max-width:420px){.fg-fog ul{padding:26px 56px 26px 20px;font-size:14px;gap:12px}}

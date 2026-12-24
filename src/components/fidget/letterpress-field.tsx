@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useId, useRef, type InputHTMLAttributes } from "react";
-import { spring, useLoop, useValue, type Spring } from "@/lib/fidget";
+import { spring, useLoop, useReset, useValue, type Spring } from "@/lib/fidget";
 
 export interface LetterpressFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "defaultValue" | "onChange"> {
   /** Visible label. */
@@ -62,11 +62,15 @@ export function LetterpressField({ label, value, defaultValue = "", onChange, in
     return () => removeEventListener("pointermove", move);
   }, [wake]);
 
+  useReset(input, () => value === undefined && set(defaultValue));
   const slide = () => {
     if (plate.current && input.current) plate.current.style.translate = `${-input.current.scrollLeft}px 0`;
   };
   useEffect(slide, [now]);
-  const text = [...now];
+  const shown = rest.type === "password" ? "•".repeat(now.length) : now;
+  const text = [...shown];
+  // Joined scripts, right-to-left text and emoji have to stay in one piece.
+  const split = /^[\u0020-\u024f\u1e00-\u1eff\u2010-\u2027\u20a0-\u20bf]*$/.test(shown);
   return (
     <div ref={root} className={`fg-press ${className ?? ""}`}>
       <style href="fg-press" precedence="fidget">{css}</style>
@@ -96,10 +100,10 @@ export function LetterpressField({ label, value, defaultValue = "", onChange, in
         <span ref={lamp} className="fg-press-lamp" aria-hidden="true" />
         <span className="fg-press-view" aria-hidden="true" style={{ filter: `url(#${filter})`, color: ink }}>
           <span ref={plate}>
-            {text.length ? text.map((c, i) => <i key={`${i}${c}`}>{c}</i>) : <em>{placeholder}</em>}
+            {text.length ? split ? text.map((c, i) => <i key={i}>{c}</i>) : shown : <em>{placeholder}</em>}
           </span>
         </span>
-        <input {...rest} ref={input} id={rest.id ?? id} value={now} onChange={(e) => set(e.target.value)} onScroll={(e) => (slide(), rest.onScroll?.(e))} onSelect={(e) => (slide(), rest.onSelect?.(e))} />
+        <input aria-placeholder={placeholder} {...rest} ref={input} id={rest.id ?? id} value={now} onChange={(e) => set(e.target.value)} onScroll={(e) => (slide(), rest.onScroll?.(e))} onSelect={(e) => (slide(), rest.onSelect?.(e))} />
       </div>
     </div>
   );
@@ -113,12 +117,15 @@ url("data:image/webp;base64,UklGRgYEAABXRUJQVlA4WAoAAAAgAAAAfwAAfwAASUNDUMgBAAAA
 .fg-press-sheet:focus-within{box-shadow:0 0 0 2px #27406b,0 1px 0 #fff inset,0 12px 26px -14px #3a322873}
 /* The light is a layer that slides, so the paper under it is painted once. */
 .fg-press-lamp{position:absolute;left:-72%;top:-120%;width:144%;height:240%;background:radial-gradient(closest-side,#ffffffb3,#fff0);transform:translate(14%,-1%);will-change:transform;pointer-events:none}
-.fg-press-view,.fg-press input{position:absolute;inset:0;padding:0 24px;font-family:inherit;font-size:34px;font-weight:640;letter-spacing:-.005em;line-height:84px;white-space:pre}
+.fg-press-view,.fg-press input{position:absolute;inset:0;padding:0 24px;font-family:inherit;font-size:34px;font-weight:640;letter-spacing:-.005em;font-kerning:none;font-variant-ligatures:none;line-height:84px;white-space:pre}
 .fg-press-view{overflow:hidden;pointer-events:none;padding:0;margin:0 24px;inset:0}
 .fg-press-view>span{display:inline-block}
 .fg-press i{display:inline-block;font-style:normal;white-space:pre;animation:fg-press .2s cubic-bezier(.2,.9,.3,1)}
 .fg-press em{font-style:normal;color:#e6e2d9}
 .fg-press input{width:100%;height:100%;border:0;outline:0;background:none;color:#0000;caret-color:#23211f}
+.fg-press:dir(rtl) i{display:inline;animation:none}
+.fg-press:has(input:disabled){opacity:.5}
+.fg-press input:autofill{-webkit-text-fill-color:#0000;transition:background-color 0s 999999s}
 .fg-press input::selection{background:#23211f26}
 @keyframes fg-press{0%{opacity:0;scale:1.22;translate:0 -5px}55%{opacity:1;scale:.975;translate:0 0}}
 @media (prefers-reduced-motion:reduce){.fg-press i{animation:none}}

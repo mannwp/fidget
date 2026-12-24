@@ -42,7 +42,7 @@ export function DarkroomImage({ src, alt, width, height, seconds = 4.5, onDevelo
       return true;
     },
     () => {
-      if (canvas.current && state === "bath") shade(canvas.current, FRAG, { t: time.current.dev, bath: time.current.bath }, { photo: map.current ?? BLANK });
+      if (canvas.current && state === "bath") shade(canvas.current, FRAG, { t: time.current.dev, bath: time.current.bath, shape: img.current?.naturalWidth ? img.current.naturalWidth / img.current.naturalHeight : 1 }, { photo: map.current ?? BLANK });
     },
   );
   useEffect(() => {
@@ -53,8 +53,9 @@ export function DarkroomImage({ src, alt, width, height, seconds = 4.5, onDevelo
     setState("bath");
     const ready = () => {
       if (!live) return;
-      if (calm() || !el.naturalWidth) return setState("done");
+      if (!el.naturalWidth) return setState("done");
       map.current = { data: el, version: 0 };
+      if (calm()) time.current.dev = 1;
       wake();
     };
     el.decode().then(ready, ready);
@@ -76,7 +77,7 @@ export function DarkroomImage({ src, alt, width, height, seconds = 4.5, onDevelo
 const BLANK: Texture = { data: new Float32Array([1]), width: 1, height: 1, version: 0 };
 
 const FRAG = `
-uniform sampler2D photo;uniform float t,bath;
+uniform sampler2D photo;uniform float t,bath,shape;
 float ripple(vec2 p){return fbm(p*.011+vec2(bath*.16,-bath*.10))+.5*noise(p*.026-vec2(bath*.32,bath*.21));}
 void main(){
   vec2 p=P,uv=p/R;
@@ -85,6 +86,7 @@ void main(){
   float e=2.;float h=ripple(p);
   vec2 g=vec2(ripple(p+vec2(e,0.))-h,ripple(p+vec2(0.,e))-h)/e;
   vec2 q=clamp(uv+g*vec2(R.y/R.x,1.)*.42*live,0.,1.);
+  float box=R.x/R.y;q=(q-.5)*vec2(min(1.,box/shape),min(1.,shape/box))+.5; // object-fit: cover
   vec3 full=t>0.?texture(photo,q).rgb:vec3(1.);
   float lum=dot(full,vec3(.299,.587,.114));
   // Dense areas come up first. Agitation makes some patches run ahead.
@@ -106,7 +108,7 @@ void main(){
 }`;
 
 const css = `
-.fg-dark{position:relative;display:block;width:100%;overflow:hidden;background:#3a0a06;border-radius:3px}
+.fg-dark{position:relative;display:block;width:100%;overflow:hidden;background:#3a0a06;color:#f3dcd4;border-radius:3px}
 .fg-dark img,.fg-dark canvas{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover}
 .fg-dark canvas{transition:opacity .5s}
 @media (scripting:enabled) and (prefers-reduced-motion:no-preference){.fg-dark[data-state=bath] img{visibility:hidden}}

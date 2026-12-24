@@ -52,7 +52,7 @@ export function FrostProgress({ label, value, showValue = true, height = 52, cla
   const canvas = useRef<HTMLCanvasElement>(null);
   const ice = useRef({ twigs: [] as Twig[], drawn: 0, rubbed: false });
   const front = useRef<Spring>({ x: 0, v: 0 });
-  const pct = clamp(value, 0, 100);
+  const pct = clamp(value || 0, 0, 100);
 
   useLoop(
     root,
@@ -98,9 +98,9 @@ export function FrostProgress({ label, value, showValue = true, height = 52, cla
       <style href="fg-frost" precedence="fidget">{css}</style>
       <div className="fg-frost-text">
         <span id={id}>{label}</span>
-        {showValue && <span aria-hidden="true">{Math.round(pct)}%</span>}
+        {showValue && <span aria-hidden="true">{Math.floor(pct)}%</span>}
       </div>
-      <div role="progressbar" aria-labelledby={id} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)} style={{ height }}>
+      <div role="progressbar" aria-labelledby={id} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(pct)} style={{ height }}>
         <canvas ref={canvas} aria-hidden="true" />
       </div>
     </div>
@@ -114,5 +114,6 @@ const css = `
 .fg-frost [role=progressbar]{position:relative;overflow:hidden;border-radius:12px;background:linear-gradient(180deg,#1b2733,#111a24);box-shadow:inset 0 0 0 1px #ffffff1a,inset 0 1px 0 #ffffff24,0 1px 0 #ffffff0a}
 .fg-frost [role=progressbar]::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#a9d3f240,#8fc3ea2e calc(var(--front,0%) - 70px),#8fc3ea00 calc(var(--front,0%) + 26px))}
 .fg-frost [role=progressbar]::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(105deg,#fff0 30%,#ffffff14 38%,#fff0 47%)}
+.fg-frost [role=progressbar]:dir(rtl){transform:scaleX(-1)}
 .fg-frost canvas{position:absolute;inset:0;width:100%;height:100%}
 `;

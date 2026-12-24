@@ -4,7 +4,7 @@ import { catalog } from "./catalog";
 import { licence } from "./details";
 
 const files = import.meta.glob<string>("../components/fidget/*.tsx", { query: "?raw", import: "default", eager: true });
-const demos = import.meta.glob<string>("../demos/*.tsx", { query: "?raw", import: "default", eager: true });
+const demos = import.meta.glob<string>("../parts/*/demo.tsx", { query: "?raw", import: "default", eager: true });
 const libs = import.meta.glob<string>("../lib/*.ts", { query: "?raw", import: "default", eager: true });
 
 export const codeOf = (slug: string) => files[`../components/fidget/${slug}.tsx`];
@@ -13,7 +13,7 @@ export const filesOf = (slug: string) => [
   { path: `components/fidget/${slug}.tsx`, content: codeOf(slug) },
   ...["fidget", "fidget-gl"].filter((n) => codeOf(slug).includes(`"@/lib/${n}"`)).map((n) => ({ path: `lib/${n}.ts`, content: libs[`../lib/${n}.ts`] })),
 ];
-export const demoOf = (slug: string) => demos[`../demos/${slug}.tsx`].replaceAll(/ (className="demo-[^"]*"|data-quiet)/g, "");
+export const demoOf = (slug: string) => demos[`../parts/${slug}/demo.tsx`].replaceAll(/ (className="demo-[^"]*"|data-quiet)/g, "");
 const kB = (text: string) => (gzipSync(text).length / 1024).toFixed(1);
 export const sizeOf = (slug: string) => kB(codeOf(slug));
 export const sharedSize = (lib: "fidget" | "fidget-gl") => kB(libs[`../lib/${lib}.ts`]);

@@ -14,7 +14,8 @@ export type Spring = { x: number; v: number };
  * Under reduced motion it lands immediately, so every part built on it does too.
  */
 export function spring(s: Spring, to: number, stiffness: number, damping: number, dt: number, eps = 0.002) {
-  if (calm() || (Math.abs(to - s.x) < eps && Math.abs(s.v) < eps * 10)) {
+  // Not a number never settles, and would stay one for good.
+  if (calm() || Number.isNaN(s.x) || (Math.abs(to - s.x) < eps && Math.abs(s.v) < eps * 10)) {
     s.x = to;
     s.v = 0;
     return false;
@@ -76,8 +77,9 @@ export function useLoop(ref: RefObject<Element | null>, step: (dt: number) => bo
   });
 
   useEffect(() => {
-    const io = new IntersectionObserver(([e]) => {
-      seen.current = e.isIntersecting;
+    const io = new IntersectionObserver((seenAt) => {
+      // A busy page delivers several at once, oldest first.
+      seen.current = seenAt.at(-1)!.isIntersecting;
       if (seen.current) wake();
     });
     const root = ref.current;
@@ -88,12 +90,15 @@ export function useLoop(ref: RefObject<Element | null>, step: (dt: number) => bo
     }
     // Zooming can change the pixel ratio and leave the box as it was.
     addEventListener("resize", wake);
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    motion.addEventListener("change", wake);
     // The browser wipes canvases when its graphics process restarts, so draw them again.
     root?.addEventListener("contextrestored", wake, true);
     return () => {
       io.disconnect();
       ro.disconnect();
       removeEventListener("resize", wake);
+      motion.removeEventListener("change", wake);
       root?.removeEventListener("contextrestored", wake, true);
       cancelAnimationFrame(raf.current);
       raf.current = 0;
@@ -120,6 +125,15 @@ export function useValue<T>(value: T | undefined, initial: T, onChange?: (v: T) 
     if (v !== live.current.now) live.current.onChange?.(v);
   };
   return [now, set] as const;
+}
+
+/** Runs `reset` when the form around `ref` is reset, which React does not pass on to state. */
+export function useReset(ref: RefObject<Element | null>, reset: () => void) {
+  useEffect(() => {
+    const form = ref.current?.closest("form");
+    form?.addEventListener("reset", reset);
+    return () => form?.removeEventListener("reset", reset);
+  });
 }
 
 let audio: AudioContext | undefined;

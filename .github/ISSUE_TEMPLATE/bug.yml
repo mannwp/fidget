@@ -1,0 +1,18 @@
+name: Something is broken
+description: A component or the site does something it should not
+body:
+  - type: input
+    id: part
+    attributes: { label: Component or page }
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes: { label: What you did and what happened, description: A short screen recording helps most. Most faults here are about movement. }
+    validations: { required: true }
+  - type: input
+    id: where
+    attributes: { label: Browser and device }
+    validations: { required: true }
+  - type: textarea
+    id: code
+    attributes: { label: Your code, description: "The props you gave it, and anything you changed in the copied file.", render: tsx }

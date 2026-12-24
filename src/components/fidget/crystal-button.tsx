@@ -47,7 +47,7 @@ export function CrystalButton({ children, done = "Done", onConfirm, seconds = 1.
         live.current.sent = true;
         f.held = false;
         setSent(true);
-        live.current.onConfirm?.();
+        queueMicrotask(() => live.current.onConfirm?.());
       }
       const reach = holding ? 5 + progress.current * 62 : 4.5;
       const power = holding ? 0.62 + progress.current * 0.5 : f.near && !live.current.sent ? 0.4 : 0;
@@ -59,7 +59,7 @@ export function CrystalButton({ children, done = "Done", onConfirm, seconds = 1.
           const c = now[i];
           const around = now[y ? i - W : i] + now[y < H - 1 ? i + W : i] + now[x ? i - 1 : i] + now[x < W - 1 ? i + 1 : i] - 4 * c;
           const d2 = ((x - f.x) * (x - f.x)) / (reach * reach) + ((y - f.y) * (y - f.y)) / Math.max(20, reach * reach * 0.25);
-          const target = live.current.sent ? 0.6 + 0.13 * Math.sin(x * 0.07 - time.current * 1.1 + y * 0.05) : power * Math.exp(-d2);
+          const target = live.current.sent ? 0.6 + 0.13 * Math.sin(x * 0.07 - (calm() ? 0 : time.current) * 1.1 + y * 0.05) : power * Math.exp(-d2);
           let v = c + around * spread;
           if (target > v) v += (target - v) * clamp(dt * (holding || live.current.sent ? 5.5 : 7), 0, 1);
           else v -= v * dt * 0.95;
@@ -69,6 +69,7 @@ export function CrystalButton({ children, done = "Done", onConfirm, seconds = 1.
       heat.current = { now: next, next: now };
       tex.current.data = next;
       tex.current.version++;
+      if (live.current.sent && calm()) return progress.current > 0;
       return warm / (W * H) > 0.004 || f.near || holding;
     },
     () => {
@@ -84,6 +85,10 @@ export function CrystalButton({ children, done = "Done", onConfirm, seconds = 1.
     return () => clearTimeout(t);
   }, [sent, reset]);
 
+  useEffect(() => {
+    if (disabled) finger.current.held = finger.current.near = false;
+  }, [disabled]);
+
   const hold = (held: boolean) => {
     finger.current.held = held && !disabled;
     wake();
@@ -93,6 +98,8 @@ export function CrystalButton({ children, done = "Done", onConfirm, seconds = 1.
     finger.current.x = ((e.clientX - b.left) / b.width) * W;
     finger.current.y = ((e.clientY - b.top) / b.height) * H;
     finger.current.near = !calm();
+    // Dragging well away means a change of mind.
+    if (finger.current.held && (e.clientX < b.left - 24 || e.clientX > b.right + 24 || e.clientY < b.top - 24 || e.clientY > b.bottom + 24)) finger.current.held = finger.current.near = false;
     wake();
   };
   return (
@@ -103,6 +110,7 @@ export function CrystalButton({ children, done = "Done", onConfirm, seconds = 1.
       className={`fg-crys ${className ?? ""}`}
       onPointerMove={track}
       onPointerDown={(e) => {
+        if (e.button) return;
         track(e);
         e.currentTarget.setPointerCapture(e.pointerId);
         hold(true);
@@ -115,16 +123,27 @@ export function CrystalButton({ children, done = "Done", onConfirm, seconds = 1.
       onKeyDown={(e) => {
         if (e.key !== " " && e.key !== "Enter") return;
         e.preventDefault();
-        if (!e.repeat) Object.assign(finger.current, { x: W / 2, y: H / 2 });
+        if (e.repeat) return;
+        Object.assign(finger.current, { x: W / 2, y: H / 2 });
         hold(true);
       }}
-      onKeyUp={() => hold(false)}
+      onKeyUp={(e) => {
+        // Firefox would send a click on top.
+        if (e.key === " ") e.preventDefault();
+        hold(false);
+      }}
+      onClick={(e) => {
+        // Voice control and other helpers click without holding. The hold then runs by itself, and another click stops it.
+        if (e.detail) return;
+        Object.assign(finger.current, { x: W / 2, y: H / 2 });
+        hold(!finger.current.held);
+      }}
       onBlur={() => hold(false)}
       onContextMenu={(e) => e.preventDefault()}
     >
       <style href="fg-crys" precedence="fidget">{css}</style>
       <canvas ref={canvas} aria-hidden="true" />
-      <span data-sent={sent || undefined}>
+      <span data-sent={sent || undefined} data-done={done}>
         <b>{children}</b>
         <b role="status">{sent ? done : ""}</b>
       </span>
@@ -163,10 +182,11 @@ void main(){
 }`;
 
 const css = `
-.fg-crys{appearance:none;position:relative;isolation:isolate;display:inline-grid;place-items:center;min-height:56px;min-width:212px;padding:0 34px;border:0;border-radius:99px;background:#0d0e10;color:#fff;font-family:inherit;font-size:16px;font-weight:550;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:none;box-shadow:0 1px 1px #0000001f,0 8px 20px -8px #00000059;transition:scale .25s cubic-bezier(.2,.8,.2,1)}
+.fg-crys{appearance:none;position:relative;isolation:isolate;display:inline-grid;place-items:center;min-height:56px;min-width:212px;padding:10px 34px;border:0;border-radius:99px;background:#0d0e10;color:#fff;font-family:inherit;font-size:16px;font-weight:550;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:none;box-shadow:0 1px 1px #0000001f,0 8px 20px -8px #00000059;transition:scale .25s cubic-bezier(.2,.8,.2,1)}
 .fg-crys:active{scale:.98}
 .fg-crys canvas{position:absolute;z-index:-1;inset:0;width:100%;height:100%;border-radius:inherit;pointer-events:none}
 .fg-crys span{display:grid;place-items:center;text-shadow:0 0 8px #0008,0 1px 2px #0007}
+.fg-crys span::after{content:attr(data-done);grid-area:1/1;visibility:hidden}
 .fg-crys b{grid-area:1/1;font-weight:inherit;transition:opacity .3s,filter .3s,translate .3s}
 .fg-crys b:last-child,.fg-crys [data-sent] b:first-child{opacity:0;filter:blur(5px)}
 .fg-crys [data-sent] b:last-child{opacity:1;filter:none}

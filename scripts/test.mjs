@@ -3,11 +3,12 @@
 import { preview } from "astro";
 import { chromium } from "playwright";
 import { once } from "node:events";
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
-import { catalog } from "../src/data/catalog.ts";
+import { eventually, sharp } from "./help.mjs";
+import { catalog, drives } from "./parts.mjs";
 import { finder, PAGE, wordsOf } from "../src/site/find.ts";
 import middleware, { wantsMarkdown } from "../middleware.ts";
 
@@ -29,179 +30,17 @@ async function open(path, options = {}) {
   await page.waitForFunction(() => !document.querySelector("astro-island[ssr][client=load]"));
   return { page, errors, res, close: () => context.close() };
 }
-const eventually = async (fn, ms = 4500) => {
-  for (const end = Date.now() + ms; ; await new Promise((r) => setTimeout(r, 60)))
-    try { return await fn(); } catch (e) { if (Date.now() > end) throw e; }
-};
-const attr = (p, sel, name) => p.locator(sel).first().getAttribute(name);
-const key = (p, sel, k) => p.locator(sel).first().press(k);
-
 // Keyboard only wherever the part has keyboard behaviour. Each runs twice: normally and with reduced motion.
-const parts = {
-  "mercury-switch": async (p) => {
-    await key(p, "[role=switch]", "Space");
-    await eventually(async () => assert.equal(await attr(p, "[role=switch]", "aria-checked"), "true"));
-  },
-  "eclipse-toggle": async (p) => {
-    await key(p, "[role=switch]", "Enter");
-    await eventually(async () => assert.equal(await attr(p, "[role=switch]", "aria-checked"), "true"));
-    await eventually(async () => assert.equal(await p.locator(".demo-sky[data-dark]").count(), 1));
-  },
-  "ferrofluid-button": async (p) => {
-    await p.evaluate(() => document.querySelector("button").addEventListener("click", () => (window.pressed = true)));
-    await key(p, "button", "Enter");
-    assert.ok(await p.evaluate(() => window.pressed));
-  },
-  "crystal-button": async (p) => {
-    const button = p.locator("button").first();
-    await button.focus();
-    await p.keyboard.down("Space");
-    await p.waitForTimeout(250);
-    await p.keyboard.up("Space");
-    await p.waitForTimeout(150);
-    assert.match(await button.innerText(), /Hold to delete/, "a short press must not confirm");
-    await p.keyboard.down("Space");
-    await eventually(async () => assert.match(await p.locator("body").innerText(), /Workspace deleted/));
-    await p.keyboard.up("Space");
-  },
-  "prism-slider": async (p) => {
-    await key(p, "[type=range]", "ArrowRight");
-    assert.equal(await p.inputValue("[type=range]"), "39");
-  },
-  "lenticular-compare": async (p) => {
-    await key(p, "[type=range]", "End");
-    assert.match(await attr(p, "[type=range]", "aria-valuetext"), /night/);
-  },
-  "harp-chart": async (p) => {
-    await key(p, "[type=range]", "ArrowLeft");
-    assert.equal(await attr(p, "[type=range]", "aria-valuetext"), "Jul: 5,410");
-    assert.equal(await p.innerText("output"), "5,410");
-  },
-  "highlighter-calendar": async (p) => {
-    await key(p, "[aria-label*='11 March'], [aria-label*='March 11']", "Enter");
-    const on = (day) => eventually(async () => assert.match(await p.evaluate(() => document.activeElement.ariaLabel ?? ""), new RegExp(`\\b${day}\\b`)));
-    await p.keyboard.press("ArrowDown");
-    await on(18);
-    await p.keyboard.press("ArrowRight");
-    await on(19);
-    await p.keyboard.press("Enter");
-    await eventually(async () => assert.equal(await p.locator("[aria-pressed=true]").count(), 9));
-    await key(p, "[aria-label='Next month']", "Enter");
-    await eventually(async () => assert.match(await p.innerText("header strong"), /April 2027/));
-    // A range across months is inked on every one of its days in both months, whichever end is picked first.
-    const go = (name) => p.click(`[aria-label='${name} month']`);
-    const pick = (n) => p.locator(".fg-high-days button").nth(n - 1).click();
-    const inked = (from, to) => eventually(async () => {
-      const got = await p.evaluate(() => {
-        const c = document.querySelector("canvas");
-        const [g, box, k] = [c.getContext("2d"), c.getBoundingClientRect(), c.width / c.offsetWidth];
-        const ink = (r, x) => g.getImageData((r.left + r.width * x - box.left) * k, (r.top + r.height / 2 - box.top) * k, 1, 1).data[3] > 100;
-        return [...document.querySelectorAll(".fg-high-days button")].map((b, i) => [i + 1, b.getBoundingClientRect()]).filter(([, r]) => ink(r, 0.25) && ink(r, 0.5) && ink(r, 0.75)).map(([n]) => n);
-      });
-      assert.deepEqual(got, Array.from({ length: to - from + 1 }, (_, i) => from + i));
-    });
-    for (const flip of [false, true]) {
-      if (flip) { await pick(10); await go("Previous"); await pick(24); await inked(24, 31); await go("Next"); await inked(1, 10); }
-      else { await go("Previous"); await pick(24); await go("Next"); await pick(10); await inked(1, 10); await go("Previous"); await inked(24, 31); await go("Next"); }
-    }
-    // May needs a sixth row.
-    await key(p, "[aria-label='Next month']", "Enter");
-    await eventually(async () => assert.match(await p.innerText("header strong"), /May 2027/));
-    await sharp(p);
-  },
-  "darkroom-image": async (p) => {
-    await eventually(async () => assert.equal(await attr(p, ".fg-dark", "data-state"), "done"), 9000);
-    assert.match(await attr(p, "img", "alt"), /Tetons/);
-  },
-  "raking-nav": async (p) => {
-    await key(p, "a:has-text('Visit')", "Enter");
-    await eventually(async () => assert.equal(await p.innerText("[aria-current=page]"), "Visit"));
-  },
-  "chladni-loader": async (p) => {
-    assert.equal(await p.locator("[role=status]").textContent().then((t) => t.includes("Loading your library")), true);
-  },
-  "fogged-secret": async (p) => {
-    const before = await attr(p, "button", "aria-pressed");
-    await key(p, "button", "Enter");
-    await eventually(async () => assert.notEqual(await attr(p, "button", "aria-pressed"), before));
-  },
-  "focus-tabs": async (p) => {
-    await key(p, "[role=tab][aria-selected=true]", "End");
-    await eventually(async () => assert.match(await p.innerText("[role=tab][aria-selected=true]"), /Landscapes/));
-    await eventually(async () => assert.match(await p.innerText("[role=tabpanel]:not([inert])"), /cotton paper/));
-  },
-  "barrier-stepper": async (p) => {
-    await key(p, "[role=spinbutton]", "ArrowUp");
-    assert.equal(await attr(p, "[role=spinbutton]", "aria-valuenow"), "5");
-    await key(p, "[role=spinbutton]", "End");
-    assert.equal(await attr(p, "[role=spinbutton]", "aria-valuenow"), "24");
-    assert.ok(await p.locator("[aria-label^=More]").isDisabled());
-    await p.locator("[aria-label^=Fewer]").click();
-    await eventually(async () => assert.equal(await attr(p, "[role=spinbutton]", "aria-valuenow"), "23"));
-  },
-  "carbon-copy": async (p) => {
-    await key(p, "button", "Enter");
-    await eventually(async () => assert.equal(await p.locator("[role=status]").textContent(), "Copied"));
-    assert.equal(await p.evaluate(() => navigator.clipboard.readText()), "pnpm add @studio/tokens");
-  },
-  "chroma-stepper": async (p) => {
-    await key(p, "[aria-label^=Payment]", "Enter");
-    await eventually(async () => assert.match(await attr(p, "[aria-current=step]", "aria-label"), /^Payment/));
-  },
-  "iron-filings": async (p) => {
-    await key(p, "input[value=year]", "ArrowRight");
-    assert.ok(await p.isChecked("input[value=life]"));
-  },
-  "vellum-toasts": async (p) => {
-    await p.click("text=Charge card");
-    await p.waitForSelector("[role=alert]:has-text('Card declined')");
-    await key(p, "[aria-label='Dismiss: Card declined']", "Enter");
-    await eventually(async () => assert.equal(await p.locator("[role=alert]").count(), 0));
-    // A message waits while the tab is in the background, then leaves by itself.
-    const away = (hidden) => p.evaluate((h) => { Object.defineProperty(document, "hidden", { value: h, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); }, hidden);
-    await p.click("text=Send invoice");
-    await p.mouse.move(2, 2);
-    await p.evaluate(() => document.activeElement.blur());
-    await away(true);
-    await p.waitForTimeout(6800);
-    assert.equal(await p.locator("text=Invoice sent").count(), 1, "left while nobody was looking");
-    await away(false);
-    await eventually(async () => assert.equal(await p.locator("text=Invoice sent").count(), 0), 8000);
-  },
-  "letterpress-field": async (p) => {
-    await p.fill("input", "Ada");
-    assert.equal(await p.locator(".fg-press-view").textContent(), "Ada");
-    await p.fill("input", "");
-    assert.equal(await p.locator(".fg-press-view").textContent(), "Your names");
-  },
-  "frost-progress": async (p) => {
-    // Redrawing the whole pane while it melted once crashed graphics drivers. This demo runs to 100 and back to 0.
-    const worst = await p.evaluate(async () => {
-      const { stroke } = CanvasRenderingContext2D.prototype;
-      let [n, most, low, last] = [0, 0, false, 0];
-      CanvasRenderingContext2D.prototype.stroke = function (...a) { n++; return stroke.apply(this, a); };
-      for (const end = performance.now() + 16000; performance.now() < end && !low; ) {
-        const was = +document.querySelector("[role=progressbar]").ariaValueNow;
-        n = 0;
-        await new Promise(requestAnimationFrame);
-        if (was < last - 50) { for (let i = 0; i < 40; i++) { most = Math.max(most, n); n = 0; await new Promise(requestAnimationFrame); } low = true; }
-        last = Math.max(last, was);
-      }
-      return { most, low };
-    });
-    assert.ok(worst.low, "never melted");
-    if (!(await p.evaluate(() => matchMedia("(prefers-reduced-motion:reduce)").matches))) assert.ok(worst.most < 1500, `${worst.most} strokes in a frame`);
-    await eventually(async () => assert.ok(+(await attr(p, "[role=progressbar]", "aria-valuenow")) > 34));
-  },
-};
-assert.deepEqual(Object.keys(parts).sort(), [...slugs].sort(), "every component has a check");
-for (const dir of ["src/components/fidget", "src/demos"])
-  assert.deepEqual(readdirSync(dir).map((f) => f.replace(".tsx", "")).sort(), [...slugs].sort(), `${dir} and the catalogue list the same components`);
-
-/** Every canvas has exactly as many pixels as the box it is shown in. */
-const sharp = (p, within = "") => eventually(async () => {
-  const off = await p.evaluate((q) => [...document.querySelectorAll(`${q} canvas`)].map((c) => [c.width, c.height, c.offsetWidth * devicePixelRatio, c.offsetHeight * devicePixelRatio]).filter(([w, h, W, H]) => Math.abs(w - W) > 1 || Math.abs(h - H) > 1), within);
-  assert.deepEqual(off, [], "canvas pixels, then the box they are stretched over");
+assert.deepEqual(slugs.filter((s) => !drives[s].check), [], "these have no check in their drive.mjs");
+assert.deepEqual(readdirSync("src/components/fidget").sort(), slugs.map((s) => `${s}.tsx`).sort(), "src/components/fidget and src/parts hold the same components");
+// Two parts can end up on one page, so they may share neither a name nor a class name.
+const twice = (list) => list.filter((x, i) => list.indexOf(x) !== i);
+const styles = slugs.map((s) => readFileSync(`src/components/fidget/${s}.tsx`, "utf8").match(/<style href="(fg-\w+)" precedence="fidget">/)?.[1] ?? `${s} has no <style href="fg-...">`);
+assert.deepEqual([...twice(catalog.map((p) => p.name)), ...twice(styles)], [], "used by two parts");
+slugs.forEach((s, i) => {
+  const css = readFileSync(`src/components/fidget/${s}.tsx`, "utf8").match(/const css = `([\s\S]*?)`;/)[1];
+  const strays = [...css.replace(/\{[^{}]*\}/g, "{}").matchAll(/\.([a-z][\w-]*)/g)].map((m) => m[1]).filter((c) => c !== styles[i] && !c.startsWith(`${styles[i]}-`));
+  assert.deepEqual(strays, [], `${s}: class names have to start with ${styles[i]}`);
 });
 
 const jobs = [];
@@ -209,7 +48,7 @@ for (const slug of slugs)
   for (const reducedMotion of ["no-preference", "reduce"])
     jobs.push([`${slug} (${reducedMotion})`, async () => {
       const { page, errors, close } = await open(`/stage/${slug}`, { reducedMotion });
-      await parts[slug](page);
+      await drives[slug].check(page);
       assert.deepEqual(errors, []);
       await close();
     }]);
@@ -248,6 +87,57 @@ jobs.push(["lenticular ribs stay even at both ends", async () => {
     });
   }
   assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector("#lenti .fg-lenti-card")).transform), "none", "turned after drawing");
+  await close();
+}]);
+jobs.push(["odd values, form reset and long lives", async () => {
+  const { page: p, errors, close } = await open("/stage/checks", { viewport: { width: 900, height: 2400 } });
+  const calls = (name) => p.evaluate((n) => globalThis.calls[n]?.length ?? 0, name);
+  assert.equal(await p.getAttribute("[role=spinbutton][aria-label=Below]", "aria-valuenow"), "5", "starts inside its limits");
+  // The prism is the only bright, coloured thing on the canvas, so its place shows in the pixels.
+  const looks = (label) => p.evaluate((l) => document.querySelector(`[aria-label="${l}"]`).parentElement.querySelector("canvas").toDataURL(), label);
+  const lost = await looks("Not a number");
+  // Fewer points arrive while the last one is being read.
+  await p.hover("#harp", { position: { x: 515, y: 150 } });
+  await eventually(async () => assert.equal(await p.textContent("#harp output"), "6"));
+  await p.locator("#change").press("Enter");
+  await eventually(async () => assert.notEqual(await looks("Not a number"), lost, "recovers from NaN"));
+  assert.equal(await p.textContent("#harp ol"), "MTW");
+
+  // Turning round past the first day marks the days on the other side. Any CSS colour will do.
+  const gold = p.locator("[aria-label=Gold]"), day = (n) => gold.locator("button", { hasText: new RegExp(`^${n}$`) });
+  const inked = async (n) => {
+    const b = await day(n).boundingBox(), c = await gold.locator("canvas").boundingBox();
+    return gold.locator("canvas").evaluate((el, [x, y]) => el.getContext("2d").getImageData(x * (el.width / el.offsetWidth), y * (el.height / el.offsetHeight), 1, 1).data[3] > 60, [b.x + b.width / 2 - c.x, b.y + b.height * 0.7 - c.y]);
+  };
+  await day(14).click();
+  for (const n of [23, 17, 12]) { await day(n).hover(); await p.waitForTimeout(250); }
+  await eventually(async () => assert.deepEqual([await inked(12), await inked(13), await inked(14), await inked(16)], [true, true, true, false]));
+
+  // Only a full hold with the main button confirms, once.
+  const hold = p.locator("#crystal button"), b = await hold.boundingBox();
+  await p.mouse.move(b.x + 20, b.y + 20);
+  for (const [button, away, times] of [["right", 0, 0], ["left", 300, 0], ["left", 0, 1]]) {
+    await p.mouse.down({ button });
+    if (away) await p.mouse.move(b.x + 20, b.y + 20 + away);
+    await p.waitForTimeout(600);
+    await p.mouse.up({ button });
+    assert.equal(await calls("crystal"), times, `${button} button, dragged ${away}`);
+    await p.mouse.move(b.x + 20, b.y + 20);
+  }
+  await p.waitForTimeout(400);
+  await hold.evaluate((el) => el.click());
+  await eventually(async () => assert.equal(await calls("crystal"), 2, "a click from voice control"));
+
+  assert.ok(!(await p.textContent("#form")).includes("hunter2"), "a password in clear text");
+  await p.fill("#form >> internal:label=\"Name\"i", "Someone else");
+  await p.fill(".fg-rope input", "tin boat on a long lake");
+  await p.locator("[type=checkbox]").press("Space");
+  await p.locator("[type=reset]").press("Enter");
+  await eventually(async () => assert.deepEqual(await p.evaluate(() => [document.querySelector(".fg-press-view").textContent, document.querySelector(".fg-rope input").value, document.querySelector(".fg-rope output").textContent, document.querySelector("[type=checkbox]").checked]), ["Ines", "", "", false]));
+
+  await p.evaluate(() => { globalThis.toast("Stays", { duration: Infinity }); for (let i = 0; i < 7; i++) globalThis.toast(`Goes ${i}`, { duration: 300 }); });
+  await eventually(async () => assert.match(await p.textContent(".fg-vellum"), /^(?!.*Goes).*Stays/s));
+  assert.deepEqual(errors, []);
   await close();
 }]);
 jobs.push(["callbacks fire once each", async () => {
@@ -311,10 +201,40 @@ for (const width of [360, 820, 1440])
     await close();
   }]);
 
+jobs.push(["hero does not flash", async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 850 } });
+  const p = await context.newPage();
+  // Looks right after every frame, at what that frame showed.
+  await p.addInitScript(() => {
+    globalThis.seen = [];
+    const look = () => {
+      const [c, ball] = document.querySelectorAll(".filings canvas");
+      if (c?.width > 300) {
+        const px = c.getContext("2d").getImageData(0, 150, c.width, 160).data;
+        let ink = 0;
+        for (let i = 3; i < px.length; i += 4) ink += px[i];
+        globalThis.seen.push({ ink, lost: !!ball.style.width && !ball.style.transform });
+      }
+      requestAnimationFrame(() => { const m = new MessageChannel(); m.port1.onmessage = look; m.port2.postMessage(0); });
+    };
+    look();
+  });
+  await p.goto(base);
+  await p.waitForTimeout(3200);
+  await p.setViewportSize({ width: 1265, height: 850 });
+  await p.waitForTimeout(600);
+  const seen = await p.evaluate(() => globalThis.seen);
+  assert.ok(seen.length > 60 && seen.at(-1).ink > 0, "nothing was drawn");
+  assert.ok(!seen.some((s) => s.lost), "the ball shows in the corner");
+  const full = seen.findIndex((s) => s.ink > 0) + 30;
+  const loss = Math.max(...seen.slice(full + 1).map((s, i) => 1 - s.ink / seen[full + i].ink));
+  assert.ok(loss < 0.15, `${Math.round(loss * 100)}% of the ink went in one frame`);
+  await context.close();
+}]);
 jobs.push(["search words", () => {
   const { find, meant } = finder(catalog.map((p) => ({ slug: p.slug, type: p.type.toLowerCase(), ...wordsOf(p) })));
   const slugsFor = (q, type = "") => find(q, type).map((p) => p.slug);
-  for (const [q, slug] of Object.entries({ slider: "prism-slider", SLIDERS: "prism-slider", "dark mode": "eclipse-toggle", datepicker: "highlighter-calendar", spinner: "chladni-loader", password: "fogged-secret", wizard: "chroma-stepper", quantity: "barrier-stepper", graph: "harp-chart", upload: "frost-progress", Notifications: "vellum-toasts" }))
+  for (const [q, slug] of Object.entries({ slider: "prism-slider", SLIDERS: "prism-slider", "dark mode": "eclipse-toggle", datepicker: "highlighter-calendar", spinner: "chladni-loader", password: "rope-password", "api key": "fogged-secret", dropdown: "membrane-menu", "check box": "wax-seal", wizard: "chroma-stepper", quantity: "barrier-stepper", graph: "harp-chart", upload: "frost-progress", Notifications: "vellum-toasts" }))
     assert.ok(slugsFor(q).includes(slug), `"${q}" does not find ${slug}`);
   for (const p of catalog) assert.ok(slugsFor(p.name)[0] === p.slug && slugsFor(p.role).includes(p.slug), `${p.name} is not found by its name and role`);
   assert.equal(slugsFor("").length, catalog.length);
@@ -415,7 +335,7 @@ jobs.push(["finder", async () => {
   assert.equal(await settling(), 0, "keyboard filtering must be instant");
   await p.click(".tile:not([hidden]) .round");
   await eventually(async () => assert.equal(await p.textContent("#said"), "Copied"));
-  assert.match(await p.evaluate(() => navigator.clipboard.readText()), /^npx shadcn@latest add .*ferrofluid-button\.json$/);
+  assert.match(await p.evaluate(() => navigator.clipboard.readText()), new RegExp(`^npx shadcn@latest add .*${catalog.find((c) => c.type === "Buttons").slug}\\.json$`));
   await p.check("[name=type][value='']");
   await p.fill("[name=q]", "");
   await p.locator("[name=q]").focus();
@@ -440,7 +360,7 @@ jobs.push(["caption opens the page on a phone", async () => {
   await p.locator(".tile .tag p").first().scrollIntoViewIfNeeded();
   const b = await p.locator(".tile .tag p").first().boundingBox();
   await p.touchscreen.tap(b.x + 30, b.y + b.height / 2);
-  await p.waitForURL("**/c/ferrofluid-button");
+  await p.waitForURL(`**/c/${slugs[0]}`);
   await close();
 }]);
 jobs.push(["finder with 200 components", async () => {

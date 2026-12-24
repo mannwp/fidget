@@ -1,6 +1,6 @@
 "use client";
 import { useRef } from "react";
-import { spring, useLoop, useValue, type Spring } from "@/lib/fidget";
+import { clamp, spring, useLoop, useValue, type Spring } from "@/lib/fidget";
 import { shade } from "@/lib/fidget-gl";
 
 export interface PrismSliderProps {
@@ -25,10 +25,12 @@ export interface PrismSliderProps {
 
 /** A range slider for dark surfaces. The thumb is a prism: white light goes in, the spectrum comes out. */
 export function PrismSlider({ label, value, defaultValue = 50, onChange, min = 0, max = 100, step = 1, format, className }: PrismSliderProps) {
-  const [now, set] = useValue(value, defaultValue, onChange);
+  const [raw, set] = useValue(value, defaultValue, onChange);
+  const now = Number.isFinite(raw) ? clamp(raw, min, Math.max(min, max)) : min;
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const at = (now - min) / (max - min || 1);
+  const stop = step > 0 ? Math.min(max, min + Math.round((now - min) / step) * step) : now;
+  const at = (stop - min) / (max - min || 1);
   const x = useRef<Spring>({ x: at, v: 0 });
   const tilt = useRef<Spring>({ x: 0, v: 0 });
   const glow = useRef<Spring>({ x: 0, v: 0 });
@@ -42,7 +44,7 @@ export function PrismSlider({ label, value, defaultValue = 50, onChange, min = 0
       return spring(glow.current, held.current ? 1 : 0, 120, 16, dt) || moving;
     },
     () => {
-      if (canvas.current) shade(canvas.current, FRAG, { at: x.current.x, tilt: tilt.current.x, glow: glow.current.x });
+      if (canvas.current) root.current?.toggleAttribute("data-flat", !shade(canvas.current, FRAG, { at: x.current.x, tilt: tilt.current.x, glow: glow.current.x }));
     },
   );
 
@@ -134,5 +136,9 @@ const css = `
 .fg-prism input:active{cursor:grabbing}
 .fg-prism input::-webkit-slider-thumb{appearance:none;width:36px;height:96px}
 .fg-prism input::-moz-range-thumb{width:36px;height:96px;border:0}
+.fg-prism:dir(rtl) canvas{transform:scaleX(-1)}
+.fg-prism[data-flat] input{opacity:1;background:linear-gradient(#fff,#fff) 50%/100% 2px no-repeat}
+.fg-prism[data-flat] input::-webkit-slider-thumb{background:linear-gradient(#fff,#fff) 50%/8px 28px no-repeat}
+.fg-prism[data-flat] input::-moz-range-thumb{background:linear-gradient(#fff,#fff) 50%/8px 28px no-repeat}
 .fg-prism:has(input:focus-visible) canvas{outline:2px solid #ffffffb0;outline-offset:2px}
 `;

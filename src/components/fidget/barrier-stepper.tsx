@@ -23,7 +23,10 @@ const SLOT = PITCH / 3;
 
 /** A number stepper animated with a barrier grid: three numbers are sliced and interleaved, and a sliding line screen decides which one you see. */
 export function BarrierStepper({ label, value, defaultValue = 1, onChange, min = 0, max = 99, className }: BarrierStepperProps) {
-  const [now, set] = useValue(value, defaultValue, onChange);
+  const [raw, set] = useValue(value, defaultValue, onChange);
+  const within = (n: number) => clamp(n || 0, min, max);
+  const now = within(raw);
+  const held = useRef(false);
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const at = useRef<Spring>({ x: now, v: 0 });
@@ -40,6 +43,7 @@ export function BarrierStepper({ label, value, defaultValue = 1, onChange, min =
       const x = at.current.x;
       g.font = `600 ${h * 0.86}px ${getComputedStyle(g.canvas).fontFamily}`;
       g.textAlign = "center";
+      g.direction = "ltr";
       g.textBaseline = "alphabetic";
       const m = g.measureText("0");
       const base = h / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
@@ -66,7 +70,7 @@ export function BarrierStepper({ label, value, defaultValue = 1, onChange, min =
           g.save();
           g.clip(cut);
           g.globalAlpha = lit ? 1 : 0.085;
-          g.fillText(String(near), w / 2, base);
+          g.fillText(String(near), w / 2, base, w - 12);
           g.restore();
         }
       }
@@ -81,14 +85,16 @@ export function BarrierStepper({ label, value, defaultValue = 1, onChange, min =
     if (now <= min || now >= max) clearTimeout(timer.current);
   }, [now, min, max]);
 
-  const step = (by: number) => set((was) => clamp(was + by, min, max));
+  const step = (by: number) => set((was) => within(within(was) + by));
   const hold = (by: number) => ({
     disabled: by < 0 ? now <= min : now >= max,
     onPointerDown: (e: React.PointerEvent) => {
       if (e.button) return;
-      step(by);
+      held.current = e.pointerType === "mouse";
+      if (held.current) step(by);
       const again = (ms: number) => {
         timer.current = window.setTimeout(() => {
+          held.current = true;
           step(by);
           again(Math.max(70, ms * 0.82));
         }, ms);
@@ -99,13 +105,13 @@ export function BarrierStepper({ label, value, defaultValue = 1, onChange, min =
     onPointerUp: () => clearTimeout(timer.current),
     onPointerLeave: () => clearTimeout(timer.current),
     onPointerCancel: () => clearTimeout(timer.current),
-    onClick: (e: React.MouseEvent) => e.detail === 0 && step(by),
+    onClick: (e: React.MouseEvent) => (e.detail === 0 || !held.current) && step(by),
   });
   const keys = (e: KeyboardEvent) => {
     const to = { ArrowUp: now + 1, ArrowRight: now + 1, ArrowDown: now - 1, ArrowLeft: now - 1, PageUp: now + 10, PageDown: now - 10, Home: min, End: max }[e.key];
-    if (to === undefined) return;
+    if (to === undefined || e.altKey || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
-    set(clamp(to, min, max));
+    set(within(to));
   };
   return (
     <div ref={root} className={`fg-barrier ${className ?? ""}`}>

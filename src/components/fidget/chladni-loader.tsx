@@ -18,7 +18,8 @@ export interface ChladniLoaderProps {
 const MODES = [[2, 4, 1], [1, 5, 1], [3, 5, -1], [2, 6, 1], [4, 6, 1], [3, 7, 1], [2, 8, -1], [5, 7, 1]] as const;
 
 /** A loading indicator made of sand on a vibrating plate. Every new note shakes it into another Chladni figure. */
-export function ChladniLoader({ label = "Loading", size = 180, hold = 2.4, grains = 4200, className }: ChladniLoaderProps) {
+export function ChladniLoader({ label = "Loading", size = 180, hold: held = 2.4, grains = 4200, className }: ChladniLoaderProps) {
+  const hold = held > 0 ? held : 2.4;
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const sand = useRef<Float32Array>(new Float32Array());
@@ -64,7 +65,7 @@ export function ChladniLoader({ label = "Loading", size = 180, hold = 2.4, grain
       const { g, w, h } = f;
       g.clearRect(0, 0, w, h);
       g.fillStyle = getComputedStyle(g.canvas).color;
-      const m = 9;
+      const m = Math.min(9, w / 20);
       const p = sand.current;
       const jump = calm() ? 0 : Math.exp(-(clock.current % hold) * 6) * 1.5;
       for (let i = 0; i < p.length; i += 2) {
@@ -77,7 +78,7 @@ export function ChladniLoader({ label = "Loading", size = 180, hold = 2.4, grain
   useEffect(() => {
     sand.current = Float32Array.from({ length: grains * 2 }, Math.random);
     // Start from a figure that has already half formed, not from noise.
-    for (let i = 0; i < (calm() ? 160 : 26); i++) settle(1 / 60, 0, 1);
+    for (let i = 0; i < (calm() ? 40 : 26); i++) settle(calm() ? 1 / 15 : 1 / 60, 0, 1);
     wake();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [grains, wake]);

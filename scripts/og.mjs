@@ -1,33 +1,15 @@
 // Renders a 1200x630 share image per component, mid-action, into public/og. Dev or preview server must be running.
+// usage: node scripts/og.mjs [slug...]   With names, only those are drawn, so a branch that adds a part leaves the rest alone.
 import { chromium } from "playwright";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { catalog } from "../src/data/catalog.ts";
+import { catalog, drives } from "./parts.mjs";
 const base = process.env.BASE ?? "http://localhost:4321";
 mkdirSync("public/og", { recursive: true });
 mkdirSync("public/thumb", { recursive: true });
-const box = (p, sel) => p.locator(sel).first().boundingBox();
-const act = {
-  "ferrofluid-button": async (p) => { const b = await box(p, ".fg-ferro"); await p.mouse.move(b.x, b.y - 40); await p.mouse.move(b.x + b.width * 0.62, b.y - 12, { steps: 6 }); await p.waitForTimeout(900); },
-  "lenticular-compare": async (p) => { await p.locator("input").fill("52"); await p.evaluate(() => document.activeElement.blur()); await p.waitForTimeout(900); },
-  "harp-chart": async (p) => { const b = await box(p, ".fg-harp"); await p.mouse.move(b.x + 40, b.y + 90); await p.mouse.move(b.x + b.width * 0.6, b.y + 90, { steps: 12 }); await p.waitForTimeout(60); },
-  "mercury-switch": async (p) => { await p.click("[role=switch]"); await p.waitForTimeout(190); },
-  "crystal-button": async (p) => { const b = await box(p, "button"); await p.mouse.move(b.x + b.width * 0.66, b.y + 20); await p.mouse.down(); await p.waitForTimeout(900); },
-  "highlighter-calendar": async (p) => { await p.waitForTimeout(600); },
-  "darkroom-image": async (p) => { await p.click("text=Print another"); await p.waitForTimeout(1900); },
-  "raking-nav": async (p) => { await p.hover("text=Visit"); await p.waitForTimeout(700); },
-  "eclipse-toggle": async (p) => { await p.click("[role=switch]"); await p.addStyleTag({ content: ".og{color:#fff}" }); await p.waitForTimeout(1700); },
-  "chladni-loader": async (p) => { await p.waitForTimeout(1200); },
-  "fogged-secret": async (p) => { const b = await box(p, ".fg-fog"); await p.mouse.move(b.x + 10, b.y + 34); await p.mouse.move(b.x + b.width * 0.55, b.y + 44, { steps: 12 }); await p.mouse.move(b.x + 40, b.y + 74, { steps: 12 }); await p.mouse.move(b.x + b.width * 0.62, b.y + 84, { steps: 12 }); },
-  "focus-tabs": async (p) => { await p.click("[role=tab] >> nth=1"); await p.waitForTimeout(1200); },
-  "barrier-stepper": async (p) => { await p.click("[aria-label^=More]"); await p.waitForTimeout(900); },
-  "carbon-copy": async (p) => { await p.click("button"); await p.waitForTimeout(900); },
-  "chroma-stepper": async (p) => { await p.click("text=Continue"); await p.waitForTimeout(1800); },
-  "iron-filings": async (p) => { await p.click("text=Lifetime"); await p.waitForTimeout(130); },
-  "vellum-toasts": async (p) => { await p.click("text=Send invoice"); await p.waitForTimeout(700); await p.click("text=Charge card"); await p.waitForTimeout(380); },
-  "frost-progress": async (p) => { await p.waitForTimeout(3600); },
-};
 const browser = await chromium.launch({ channel: "chrome" });
-const queue = [...catalog];
+const only = process.argv.slice(2);
+const queue = catalog.filter((p) => !only.length || only.includes(p.slug));
+const total = queue.length;
 await Promise.all(Array.from({ length: 5 }, async () => {
   const page = await browser.newPage({ viewport: { width: 600, height: 315 }, deviceScaleFactor: 2, permissions: ["clipboard-write"] });
   page.setDefaultTimeout(4000);
@@ -38,14 +20,13 @@ await Promise.all(Array.from({ length: 5 }, async () => {
     await page.evaluate(([a, b]) => document.body.insertAdjacentHTML("beforeend", `<div class="og">${a}</div><div class="og">Fidget</div>`), [`${name} <span style="font-weight:430;opacity:.7">React ${role.toLowerCase()}</span>`]);
     await page.waitForFunction(() => !document.querySelector("astro-island[ssr]"));
     await page.waitForTimeout(250);
-    await act[slug]?.(page);
+    await drives[slug].pose?.(page);
     await page.screenshot({ path: `public/og/${slug}.png` });
     // A close crop of the same moment, for lists and links.
     await page.addStyleTag({ content: ".og{display:none}[class^=demo]>:not([class^=fg-]){visibility:hidden}" });
     const clip = await page.evaluate(() => {
       // Everything the part draws, including sheets that hang outside its own box.
-      const part = document.querySelector("[class^=fg-]");
-      const all = [part, ...part.querySelectorAll("div,canvas,button,a,span:not(.fg-press-lamp)")].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 4 && r.height > 4);
+      const all = [...document.querySelectorAll("[class^=fg-],[class^=fg-] :is(div,canvas,button,a,span)")].filter((el) => !el.matches(".fg-press-lamp")).map((el) => el.getBoundingClientRect()).filter((r) => r.width > 4 && r.height > 4);
       const [l, t, r, b] = [Math.min(...all.map((q) => q.left)), Math.min(...all.map((q) => q.top)), Math.max(...all.map((q) => q.right)), Math.max(...all.map((q) => q.bottom))];
       const w = Math.min(500, Math.max(118, (r - l) * 1.2, (b - t) * 1.2 * 1.6));
       const h = w / 1.6;
@@ -62,6 +43,11 @@ await Promise.all(Array.from({ length: 5 }, async () => {
     writeFileSync(`public/thumb/${slug}.webp`, Buffer.from(webp.split(",")[1], "base64"));
   }
 }));
+if (only.length) {
+  await browser.close();
+  console.log("wrote", total, "images");
+  process.exit(total === only.length ? 0 : 1);
+}
 const home = await browser.newPage({ viewport: { width: 1200, height: 630 } });
 await home.goto(base, { waitUntil: "load" });
 await home.addStyleTag({ content: ".top,.do,.say>div,.foot,.agents,.all{display:none!important}.say{grid-template-columns:1fr!important}.filings{height:400px!important}#parts{display:none!important}" });
@@ -81,4 +67,4 @@ const head = Buffer.from([0, 0, 1, 0, 1, 0, 32, 32, 0, 0, 1, 0, 32, 0, 0, 0, 0, 
 head.writeUInt32LE(small.length, 14);
 writeFileSync("public/favicon.ico", Buffer.concat([head, small]));
 await browser.close();
-console.log("wrote", catalog.length + 1, "images");
+console.log("wrote", total + 1, "images");

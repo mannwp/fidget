@@ -28,6 +28,7 @@ export function RakingNav({ label, items, current, onNavigate, className }: Raki
   const wake = useLoop(
     root,
     (dt) => {
+      if (over.current && !links.current[over.current.i]) over.current = null;
       const el = links.current[over.current?.i ?? home];
       if (!el) return false;
       const ty = el.offsetTop + el.offsetHeight / 2;
@@ -69,7 +70,9 @@ export function RakingNav({ label, items, current, onNavigate, className }: Raki
   };
   const leave = () => {
     over.current = null;
-    wake();
+    const i = links.current.findIndex((el) => el?.matches(":focus-visible"));
+    if (i >= 0) aim(i);
+    else wake();
   };
   return (
     <nav ref={root} aria-label={label} className={`fg-rake ${className ?? ""}`} onPointerLeave={leave}>
@@ -85,7 +88,7 @@ export function RakingNav({ label, items, current, onNavigate, className }: Raki
               aria-current={item.href === current ? "page" : undefined}
               onClick={(e) => onNavigate?.(item.href, e)}
               onPointerMove={(e) => aim(i, e.clientX - root.current!.getBoundingClientRect().left)}
-              onFocus={() => aim(i)}
+              onFocus={(e) => e.currentTarget.matches(":focus-visible") && aim(i)}
               onBlur={leave}
             >
               {item.label}
@@ -103,6 +106,6 @@ const css = `
 .fg-rake::after{content:"";position:absolute;inset:0;z-index:-1;opacity:.5;mix-blend-mode:multiply;background:url("data:image/webp;base64,UklGRgQFAABXRUJQVlA4WAoAAAAgAAAAAwEAAwEASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZWUDggFgMAANAbAJ0BKgQBBAE+0WCqUqgqKKehEcnJQBoJaW7+gW1FeJ6GwgJNDvWo89XP/61DtwAWsTqTOFQX1kCiBRWxC+kHwUbRiw7TD90F+C+UGrI5DREJS5AcoZ7ixxg/c4wUY2lTy7l2imxovjPE+LhSFtLLqOQfCvDwPwzpvGUxWqk2RaLBfhEwoad6XlwhrkdSXk52Om+1isDtXXqnIrF8TL2sgEI/FjKMNs886V3tRl7X5nJl9ASFKhTiNrOfGfEkr9XPNxnn83e9WbZSdxOJ2V5zwEgOHO6Kvq9T7nENGlDn+cWKO0XAAAD+8OTRw2UUax5ulmpzrRKOj/3qrQHVx2omeYNkyu6SNVFOth0YTDPBaGEHj22L1okX6rL7jGtK8hbXN8sQcpcO/w263LDvVtMHBJ2d3Z7jKLCirKTjMMtIImb5flBEh/Ok/xEifxHWvl+kBpSWlmGOz2k3zob5VR5XamD+NlpcFs8MAJNNRnaKteh512xNH9rV3Mat8U9CgbK4+yBzWI6LFAeJrHxXeeE3b34fygtFNGvuROyqrUCIEIty1WQ/anZzkYHf9bNURxI79Fqgnn7QYFaJsAkwNdyrA7m9Cac5/g6aAH5Wmuj2c5X/Y8urEgE2oM246ewQPqv8a/ftQWP1B98yabLmASw1XtSajV/I/AbJvnlTIUht11ZYpPvJccOWOoxJM8SBGNzn7NUpRhbS223/XWqTUkgMHEyKFUERHbRtxogTrH1FveqaWLnp3Mm88Coav9ATDg2l5q54nPa563gTIz2jJQTLOvLf+w12b2CiJfCrHCNXjmrIOC8ntqD0GUPNcDRBdhJYbI/sQXbfRRUUMVmSthhvtk1kD+i4lGbu+MFMglh5YWljXZa4SRpYzTNkmF4NpjiIc+5Cogs7GB1ssWai4WiqYUCRSWE3dpC9+SFmH7TA1NHcG7lLC+0cimRywd797hvzomlO74No/2sGl4xBckbwUH0uhBMreH5MtG5vDDcsCikgvncE9Cr06odNLhvF9GA5CeSraWJRmAtFoR0nV0nMrr0AAAA=")}
 .fg-rake ul{list-style:none;margin:0;padding:0}
 .fg-rake a{display:inline-block;padding:7px 0;color:#1d1e22;font-size:34px;font-weight:560;letter-spacing:-.03em;line-height:1.15;text-decoration:none}
-.fg-rake li{line-height:1}
+.fg-rake li{line-height:1;overflow-wrap:anywhere}
 .fg-rake a:focus-visible{outline:2px solid #1d1e22;outline-offset:3px;border-radius:4px}
 `;

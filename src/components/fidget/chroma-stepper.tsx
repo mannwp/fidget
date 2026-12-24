@@ -20,8 +20,8 @@ export function ChromaStepper({ steps, current, onChange, label = "Progress", cl
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const n = steps.length;
-  const now = clamp(current, 0, n);
-  const goal = now >= n ? 1 : (now + 0.5) / n;
+  const now = clamp(current || 0, 0, n);
+  const goal = !n ? 0 : now >= n ? 1 : (now + 0.5) / n;
   const front = useRef<Spring>({ x: goal * 0.6, v: 0 });
 
   // Wicking slows down as it goes, so this is heavily damped on purpose.
@@ -37,9 +37,9 @@ export function ChromaStepper({ steps, current, onChange, label = "Progress", cl
     <div ref={root} className={`fg-chroma ${className ?? ""}`}>
       <style href="fg-chroma" precedence="fidget">{css}</style>
       <canvas ref={canvas} aria-hidden="true" />
-      <ol aria-label={label} style={{ gridTemplateColumns: `repeat(${n},1fr)` }}>
+      <ol aria-label={label} style={{ gridTemplateColumns: `repeat(${n},minmax(0,1fr))` }}>
         {steps.map((step, i) => (
-          <li key={step}>
+          <li key={i}>
             <button
               type="button"
               disabled={!onChange}
@@ -102,8 +102,9 @@ void main(){
 const css = `
 .fg-chroma{width:500px;max-width:100%}
 .fg-chroma canvas{display:block;width:100%;height:74px;border-radius:2px;box-shadow:0 0 0 .5px #2b2a2526,0 1px 2px #2b2a251f,0 16px 26px -20px #2b2a2580}
+.fg-chroma:dir(rtl) canvas{scale:-1 1}
 .fg-chroma ol{display:grid;margin:8px 0 0;padding:0;list-style:none}
-.fg-chroma button{appearance:none;width:100%;min-height:36px;padding:4px 2px;border:0;background:none;color:inherit;font-family:inherit;font-size:15px;font-weight:480;line-height:1.25;opacity:.66;cursor:pointer;transition:opacity .3s}
+.fg-chroma button{appearance:none;width:100%;min-height:36px;padding:4px 2px;border:0;background:none;color:inherit;font-family:inherit;font-size:15px;font-weight:480;line-height:1.25;overflow-wrap:anywhere;hyphens:auto;opacity:.66;cursor:pointer;transition:opacity .3s}
 .fg-chroma button:disabled{cursor:default}
 .fg-chroma button[data-done]{opacity:.9}
 .fg-chroma button[aria-current]{opacity:1;font-weight:640}

@@ -43,7 +43,7 @@ export function MercurySwitch({ label, checked, defaultChecked = false, onChange
     },
     () => {
       const [a, b, c] = beads.current;
-      if (canvas.current) shade(canvas.current, FRAG, { beads: [a.x, b.x, c.x], lit: lit.current.x, squash: squash.current.x, flow: b.v });
+      if (canvas.current) root.current?.toggleAttribute("data-flat", !shade(canvas.current, FRAG, { beads: [a.x, b.x, c.x], lit: lit.current.x, squash: squash.current.x, flow: b.v }));
     },
   );
 
@@ -130,5 +130,9 @@ const css = `
 .fg-merc{appearance:none;position:relative;display:inline-block;flex:none;padding:0;border:0;border-radius:99px;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .fg-merc canvas{position:absolute;inset:-8px;width:calc(100% + 16px);height:calc(100% + 16px);pointer-events:none}
 .fg-merc:focus-visible{outline:2px solid currentColor;outline-offset:4px}
+.fg-merc[data-flat]{background:#c9cbd0}
+.fg-merc[data-flat][aria-checked=true]{background:#1b1c1f}
+.fg-merc[data-flat]::after{content:"";position:absolute;top:11%;left:6%;height:78%;aspect-ratio:1;border-radius:50%;background:#8d929b;box-shadow:0 0 0 1px #0006}
+.fg-merc[data-flat][aria-checked=true]::after{left:auto;right:6%}
 .fg-merc:disabled{opacity:.45;cursor:not-allowed}
 `;

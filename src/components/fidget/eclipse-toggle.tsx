@@ -1,6 +1,6 @@
 "use client";
 import { useRef } from "react";
-import { spring, useLoop, useValue, type Spring } from "@/lib/fidget";
+import { calm, spring, useLoop, useValue, type Spring } from "@/lib/fidget";
 import { shade } from "@/lib/fidget-gl";
 
 export interface EclipseToggleProps {
@@ -30,7 +30,7 @@ export function EclipseToggle({ label = "Dark mode", dark, defaultDark = false, 
     (dt) => {
       time.current += dt;
       const moving = spring(moon.current, on ? 0 : 1, 17, 8.2, dt, 0.0006);
-      return moving || (on && time.current < 1e6); // the corona keeps drifting while it is out
+      return moving || (on && !calm()); // the corona keeps drifting while it is out
     },
     () => {
       if (canvas.current) shade(canvas.current, FRAG, { gap: moon.current.x, time: time.current });
@@ -100,5 +100,7 @@ const css = `
 .fg-eclipse{appearance:none;display:block;padding:0;border:0;border-radius:50%;background:none;cursor:pointer;transition:scale .25s cubic-bezier(.2,.8,.2,1);-webkit-tap-highlight-color:transparent}
 .fg-eclipse:active{scale:.95}
 .fg-eclipse canvas{display:block;width:100%;height:100%;border-radius:50%;box-shadow:0 1px 2px #0000002e,0 8px 18px -8px #00000059}
+.fg-eclipse canvas{background:#93b9ea}
+.fg-eclipse[aria-checked=true] canvas{background:#0b0d18}
 .fg-eclipse:focus-visible{outline:2px solid currentColor;outline-offset:4px}
 `;

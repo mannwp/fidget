@@ -1,0 +1,14 @@
+name: An idea for a component
+description: An ordinary control that a material would make clearer
+body:
+  - type: input
+    id: role
+    attributes: { label: Which ordinary control does it replace? }
+    validations: { required: true }
+  - type: textarea
+    id: material
+    attributes: { label: Which material does it behave like, and how does that show the state? }
+    validations: { required: true }
+  - type: checkboxes
+    id: build
+    attributes: { label: Building it, options: [{ label: I would like to build this myself }] }

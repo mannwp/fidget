@@ -1,55 +1,64 @@
 # Fidget
 
-Animated React components that behave like real materials (mercury, ferrofluid, frost, wet ink), plus the site that documents them.
+Animated React components that behave like real materials: mercury, ferrofluid, frost, wet ink.
 
-- `src/components/fidget/` one file per component, no dependencies
-- `src/lib/fidget.ts` the shared springs, loop, canvas sizing and sound
-- `src/lib/fidget-gl.ts` one shared WebGL context for the parts drawn with shaders
-- `src/site/Filings.tsx` the word on the landing page
-- `src/demos/` the example shown on each page
-- `src/data/details.ts` licence, contact, maker and host (still to fill in)
-- `src/data/pages.ts` About, Privacy and Contact
-- `src/data/catalog.ts` names, roles and copy. Pages, `llms.txt`, the registry and the sitemap are generated from it, and props are read from the component source
+![The word Fidget drawn in iron filings, pulled around by a steel ball](public/og/index.png)
+
+Underneath, each one is an ordinary control: a toggle, a slider, a date range picker, a progress bar. They work by keyboard and with screen readers, follow the reduced motion setting, and stop drawing when nothing moves. They need React 19 and nothing else.
+
+## Use one
+
+<!-- TODO: once the site is live, put its address here and show the install command: npx shadcn@latest add https://<domain>/r/mercury-switch.json -->
+
+Run the site (below), open a component and copy its install command. It works with the shadcn CLI and needs no Tailwind. Or copy the files by hand:
+
+1. `src/components/fidget/<name>.tsx` to `components/fidget/` in your project
+2. `src/lib/fidget.ts` to `lib/`, and `src/lib/fidget-gl.ts` too if the component imports it
+
+```tsx
+import { MercurySwitch } from "@/components/fidget/mercury-switch";
+
+<MercurySwitch label="Quiet hours" defaultChecked onChange={(on) => save(on)} />;
+```
+
+The code is yours after that. Change what you like.
+
+## Run the site
+
+You need Node 22.18 or newer, pnpm, and Google Chrome for the tests.
 
 ```bash
 pnpm install
-pnpm dev      # http://localhost:4321
-pnpm test     # production build, then behaviour checks in Chrome
-node scripts/test.mjs finder   # only the checks with that in their name
-pnpm og       # redraw the share images and thumbnails (dev server must be running)
+pnpm dev             # http://localhost:4321
+pnpm check           # types
+pnpm test            # production build, then every behaviour check
+pnpm og [name...]    # redraw share images and thumbnails (dev server running)
+```
+
+## Where things are
+
+- `src/components/fidget/` the components, one file each
+- `src/lib/` springs, the drawing loop, canvas sizing, sound, and the shared WebGL context
+- `src/parts/<name>/` everything else about a component: its catalogue entry, demo and check
+- `src/data/` what the pages, `llms.txt`, the registry and the sitemap are made from
+- `src/site/` the landing page's own code
+
+## Publish it
+
+```bash
 SITE_URL=https://your-domain.example pnpm build   # static site in dist/
 ```
 
-`SITE_URL` goes into canonical links, the sitemap, `llms.txt` and every install command. Without it they point at localhost.
+`SITE_URL` goes into every link and install command. On Vercel the production address is used if you leave it out. Elsewhere a build with `CI` set stops without it.
 
-## Before launch
+`dist/` runs anywhere that serves `/about` from `about.html` and unknown addresses from `404.html`. Two files are set up for Vercel: `vercel.json` (headers) and `middleware.ts`, which gives agents a page as markdown when they ask for `Accept: text/markdown`. Without it they can still add `.md` to any address.
 
-1. Fill in the TODOs in `src/data/details.ts`: licence, contact, maker and host. Anything left empty stays off the site, and the build lists what is missing. Filling in a contact turns on the Contact page.
-2. Add a `LICENSE` file with the text of the licence you choose.
-3. Build with `SITE_URL` set to the real domain. On Vercel the production address is used if you leave it out. Elsewhere a build with `CI` set stops without it.
-4. If you add analytics or anything else from another company, change the Privacy page in `src/data/pages.ts`.
+Before the first launch, fill in the TODOs in `src/data/details.ts`. The build lists what is missing, and empty ones stay off the site. If you add analytics or anything else from another company, change the Privacy page in `src/data/pages.ts` to match.
 
-## Hosting
+## Contributing
 
-`dist/` is a static site and runs anywhere that serves `/about` from `about.html` and unknown addresses from `404.html`. Two extra files are set up for Vercel:
+See [CONTRIBUTING.md](CONTRIBUTING.md). Agents start at [AGENTS.md](AGENTS.md).
 
-- `vercel.json` clean addresses, security and cache headers
-- `middleware.ts` answers `Accept: text/markdown` with a page's markdown twin at the same address, and gives agents a markdown 404. It uses only web standards, so another host can call it from its own edge function. Without it, agents can still add `.md` to any address
+## Licence and credits
 
-## Adding a component
-
-1. Write `src/components/fidget/<slug>.tsx`. Put a one-line `/** */` note on each prop.
-2. Add `src/demos/<slug>.tsx` and an entry in `src/data/catalog.ts`. `type` puts it under a filter on the landing page and `also` holds extra search words. Rows arrange themselves, and tiles past the first 24 wait behind "Show more" (`PAGE` in `src/site/find.ts`).
-3. Add a check to `scripts/test.mjs`. It fails if a component has no check, demo or catalogue entry.
-4. Optional: a pose for the share image in `scripts/og.mjs`, a scene in `scripts/scenes.mjs`, and a first move on the landing page in `src/site/first-look.ts`.
-5. Run `pnpm og` and `pnpm test`.
-
-`useLoop` redraws after every render and resize, so a component only calls `wake` when a ref changes. Size 2D canvases with `fit` and shader canvases with `shade`, never by hand.
-
-## Working on the look
-
-`node scripts/film.mjs <slug>` plays a part through its scene in `scripts/scenes.mjs` and saves a contact sheet to `.shots/` (dev server must be running).
-
-## Pictures
-
-`public/demo/tetons.webp` is by Ansel Adams for the US National Park Service, 1942. `earth-day.webp` and `earth-night.webp` are from NASA Earth Observatory. All are in the public domain.
+[MIT](LICENSE). The typeface is Special Gothic, under the SIL Open Font License. `public/demo/tetons.webp` is by Ansel Adams for the US National Park Service, 1942. `earth-day.webp` and `earth-night.webp` are from NASA Earth Observatory. All three are in the public domain.

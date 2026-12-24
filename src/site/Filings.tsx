@@ -113,29 +113,31 @@ function painter(canvas: HTMLCanvasElement) {
     const { live, look } = f;
     for (let j = 0, end = f.n * 4; j < end; j += 4) {
       // Half angle back from (cos 2a, sin 2a), without any trigonometry.
-      const m = Math.sqrt(live[j + 2] * live[j + 2] + live[j + 3] * live[j + 3]) || 1;
-      const cos = Math.sqrt(Math.max(0, (1 + live[j + 2] / m) / 2));
-      const sin = Math.sqrt(Math.max(0, (1 - live[j + 2] / m) / 2)) * (live[j + 3] < 0 ? -1 : 1);
+      const cos = Math.sqrt(Math.max(0, (1 + live[j + 2]) / 2));
+      const sin = Math.sqrt(Math.max(0, (1 - live[j + 2]) / 2)) * (live[j + 3] < 0 ? -1 : 1);
       const half = look[j] * ratio * grow;
       const flat = cos > Math.abs(sin);
       const [x, y] = [live[j] * ratio, live[j + 1] * ratio];
       // Walk the longer axis and spread the width of the stroke over the other one.
       const [u, v] = flat ? [x, y] : [y, x];
       const lean = flat ? sin / cos : cos / (sin || 1e-6);
-      const reach = half * (flat ? cos : Math.abs(sin));
+      const reach = half * (flat ? cos : Math.abs(sin)) + 0.5 * grow;
       const wide = (look[j + 1] * 2 * ratio) / (flat ? cos : Math.abs(sin)) / 2;
       const edge = Math.min(1, Math.min(live[j + 1], H / ratio - live[j + 1]) / 34, Math.min(live[j], W / ratio - live[j]) / 12);
       const dark = look[j + 2] * edge * 255;
       const [along, across, U, V] = flat ? [1, W, W, H] : [W, 1, H, W];
       if (dark <= 0) continue;
       for (let i = Math.max(0, Math.round(u - reach)), last = Math.min(U - 1, Math.round(u + reach)); i <= last; i++) {
+        // The ends cover part of a pixel too. Whole pixels would blink on and off as a filing creeps along.
+        const end = (Math.min(u + reach, i + 0.5) - Math.max(u - reach, i - 0.5)) * dark;
+        if (end <= 0) continue;
         const c = v + (i - u) * lean;
         const [lo, hi] = [c - wide, c + wide];
         for (let k = Math.max(0, Math.floor(lo + 0.5)); k <= hi + 0.5 && k < V; k++) {
           const part = Math.min(hi, k + 0.5) - Math.max(lo, k - 0.5);
           if (part <= 0) continue;
           const at = i * along + k * across;
-          const sum = cover[at] + part * dark;
+          const sum = cover[at] + part * end;
           cover[at] = sum > 255 ? 255 : sum;
         }
       }
@@ -159,76 +161,78 @@ export default function Filings() {
   const bx = useRef<Spring>({ x: 0, v: 0 });
   const by = useRef<Spring>({ x: 0, v: 0 });
   const goal = useRef<{ x: number; y: number } | null>(null);
-  const clock = useRef({ t: 0, drawn: 0, met: false, busy: true, last: 0, slow: 0 });
+  const clock = useRef({ t: 0, drawn: 0, met: false, busy: true, cost: 0, keep: Infinity });
 
-  const wake = useLoop(
-    root,
-    (dt) => {
-      const w = world.current;
-      if (!w) return false;
-      const k = clock.current;
-      k.t += dt;
-      let to = goal.current ?? w.ball;
-      // Nobody at the pointer yet: the ball takes one stroll through the word on its own.
-      const stroll = (k.t - 3) / 5;
-      if (!k.met && !calm() && stroll > 0 && stroll < 1) {
-        const W = root.current!.offsetWidth;
-        const u = stroll * Math.PI;
-        to = { x: w.ball.x + Math.sin(u) * (W * 0.9 - w.ball.x) * (stroll < 0.5 ? 1 : 1), y: w.ball.y + Math.sin(u * 2) * w.size * 0.36 + Math.sin(u) * w.size * 0.34 };
+  const step = (dt: number) => {
+    const w = world.current;
+    if (!w) return false;
+    const k = clock.current;
+    k.t += dt;
+    let to = goal.current ?? w.ball;
+    // Nobody at the pointer yet: the ball takes one stroll through the word on its own.
+    const stroll = (k.t - 3) / 5;
+    if (!k.met && !calm() && stroll > 0 && stroll < 1) {
+      const W = root.current!.offsetWidth;
+      const u = stroll * Math.PI;
+      to = { x: w.ball.x + Math.sin(u) * (W * 0.9 - w.ball.x), y: w.ball.y + Math.sin(u * 2) * w.size * 0.36 + Math.sin(u) * w.size * 0.34 };
+    }
+    const a = spring(bx.current, to.x, 120, 17, dt, 0.05);
+    const b = spring(by.current, to.y, 120, 17, dt, 0.05);
+    return a || b || k.busy || (!k.met && !calm() && k.t < 8.2);
+  };
+  const draw = () => {
+    const w = world.current;
+    if (!w || !root.current) return;
+    const { f, ball, size } = w;
+    const { home, live, rate, delay } = f;
+    const k = clock.current;
+    const dt = clamp(k.t - k.drawn, 0, 0.05);
+    k.drawn = k.t;
+    const still = calm();
+    const began = performance.now();
+    // They are in random order, so a slow machine can draw fewer of them. A few leave each frame, or it would show.
+    if (f.n > k.keep) f.n = Math.max(k.keep, Math.floor(f.n * 0.985));
+    const [mx, my] = [bx.current.x, by.current.x];
+    const R = size * 0.34;
+    let most = 0;
+    for (let i = 0, j = 0; i < f.n; i++, j += 4) {
+      if (!still && k.t < delay[i]) {
+        most = 9;
+        continue;
       }
-      const a = spring(bx.current, to.x, 120, 17, dt, 0.05);
-      const b = spring(by.current, to.y, 120, 17, dt, 0.05);
-      return a || b || k.busy || (!k.met && !calm() && k.t < 8.2);
-    },
-    () => {
-      const w = world.current;
-      if (!w || !root.current) return;
-      const { f, ball, size } = w;
-      const { home, live, rate, delay } = f;
-      const k = clock.current;
-      const dt = clamp(k.t - k.drawn, 0, 0.05);
-      k.drawn = k.t;
-      const still = calm();
-      // They are in random order, so a slow machine can simply draw fewer of them.
-      const now = performance.now();
-      k.slow = now - k.last > 34 && now - k.last < 400 ? k.slow + 1 : Math.max(0, k.slow - 1);
-      k.last = now;
-      if (k.slow > 14 && f.n > 5000) [f.n, k.slow] = [Math.max(5000, Math.round(f.n * 0.6)), 0];
-      const [mx, my] = [bx.current.x, by.current.x];
-      const R = size * 0.34;
-      let most = 0;
-      for (let i = 0, j = 0; i < f.n; i++, j += 4) {
-        if (!still && k.t < delay[i]) {
-          most = 9;
-          continue;
-        }
-        let [tx, ty, tc, ts] = [home[j], home[j + 1], home[j + 2], home[j + 3]];
-        const [dx, dy] = [mx - tx, my - ty];
-        const d = Math.sqrt(dx * dx + dy * dy) + 0.01;
-        if (d < R * 2.4) {
-          const near = Math.exp(-(d * d) / (R * R));
-          const [ux, uy] = [dx / d, dy / d];
-          // Drawn in, but never closer than the surface of the ball.
-          const gap = Math.max(ball.r * (1.02 + 0.5 * (rate[i] % 1)), d * (1 - near * 0.5));
-          tx = mx - ux * gap;
-          ty = my - uy * gap;
-          const lay = Math.min(1, near * 1.5);
-          tc += (ux * ux - uy * uy - tc) * lay;
-          ts += (2 * ux * uy - ts) * lay;
-        }
-        const e = still ? 1 : 1 - Math.exp(-dt * rate[i]);
-        const [ex, ey] = [tx - live[j], ty - live[j + 1]];
-        live[j] += ex * e;
-        live[j + 1] += ey * e;
-        live[j + 2] += (tc - live[j + 2]) * e;
-        live[j + 3] += (ts - live[j + 3]) * e;
-        most = Math.max(most, Math.abs(ex), Math.abs(ey));
+      let [tx, ty, tc, ts] = [home[j], home[j + 1], home[j + 2], home[j + 3]];
+      const [dx, dy] = [mx - tx, my - ty];
+      const d = Math.sqrt(dx * dx + dy * dy) + 0.01;
+      if (d < R * 2.4) {
+        const near = Math.exp(-(d * d) / (R * R));
+        const [ux, uy] = [dx / d, dy / d];
+        // Drawn in, but never closer than the surface of the ball.
+        const gap = Math.max(ball.r * (1.02 + 0.5 * (rate[i] % 1)), d * (1 - near * 0.5));
+        tx = mx - ux * gap;
+        ty = my - uy * gap;
+        const lay = Math.min(1, near * 1.5);
+        tc += (ux * ux - uy * uy - tc) * lay;
+        ts += (2 * ux * uy - ts) * lay;
       }
-      k.busy = most > 0.15;
-      paint.current?.(f, w.ratio, w.scale, still ? 1 : clamp(k.t / 0.5, 0, 1));
-      if (steel.current) steel.current.style.transform = `translate(${mx - ball.r * 1.6}px,${my - ball.r * 1.6}px)`;
-    },
-  );
+      const e = still ? 1 : 1 - Math.exp(-dt * rate[i]);
+      const [ex, ey] = [tx - live[j], ty - live[j + 1]];
+      live[j] += ex * e;
+      live[j + 1] += ey * e;
+      // Kept at length one, so that a filing swings round to a new angle and never snaps across.
+      const [c, s] = [live[j + 2] + (tc - live[j + 2]) * e, live[j + 3] + (ts - live[j + 3]) * e];
+      const m = Math.sqrt(c * c + s * s) || 1;
+      live[j + 2] = c / m;
+      live[j + 3] = s / m;
+      most = Math.max(most, Math.abs(ex), Math.abs(ey));
+    }
+    k.busy = most > 0.15;
+    paint.current?.(f, w.ratio, w.scale, still ? 1 : clamp(k.t / 0.5, 0, 1));
+    // Its own work only: a page that is busy with something else is no reason to thin the word out.
+    k.cost += (performance.now() - began - k.cost) * 0.1;
+    if (k.t > 1 && k.cost > 12 && f.n <= k.keep) k.keep = Math.max(5000, Math.round(f.n * 0.8));
+    if (steel.current) steel.current.style.transform = `translate(${mx - ball.r * 1.6}px,${my - ball.r * 1.6}px)`;
+  };
+  const wake = useLoop(root, step, draw);
 
   useEffect(() => {
     let live = true;
@@ -243,13 +247,20 @@ export default function Filings() {
       const w = (world.current = { ...build(width, el.offsetHeight), ratio });
       bx.current = { x: w.ball.x, v: 0 };
       by.current = { x: first && !calm() ? -w.ball.r * 2 : w.ball.y, v: 0 };
-      if (!first) w.f.delay.fill(0);
+      if (!first) {
+        // The page only changed width, so the word is simply there again.
+        w.f.delay.fill(0);
+        w.f.live.set(w.f.home);
+      }
       paint.current = painter(c);
+      w.f.n = Math.min(w.f.n, clock.current.keep);
       clock.current.busy = true;
       if (steel.current) {
         steel.current.style.width = steel.current.style.height = `${w.ball.r * 3.2}px`;
         shade(steel.current, BALL);
       }
+      // Now and not in the next frame, or this one shows an empty canvas and the ball in the corner.
+      draw();
       wake();
     };
     const ro = new ResizeObserver(fit);

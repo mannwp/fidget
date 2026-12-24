@@ -1,8 +1,8 @@
 import { lazy, Suspense, type ComponentType } from "react";
 
-const loaders = import.meta.glob<{ default: ComponentType }>("../demos/*.tsx");
+const loaders = import.meta.glob<{ default: ComponentType }>("../parts/*/demo.tsx");
 const demos = Object.fromEntries(
-  Object.entries(loaders).map(([path, load]) => [path.replace(/.*\/(.*)\.tsx/, "$1"), lazy(load)]),
+  Object.entries(loaders).map(([path, load]) => [path.split("/").at(-2)!, lazy(load)]),
 );
 
 /** Renders one demo by slug, as its own lazily loaded chunk. */

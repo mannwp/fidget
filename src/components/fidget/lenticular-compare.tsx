@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { clamp, spring, useLoop, useValue, type Spring } from "@/lib/fidget";
 import { shade, type Texture } from "@/lib/fidget-gl";
 
@@ -30,17 +30,19 @@ export function LenticularCompare({ label, before, after, ratio = 1.45, value, d
   const card = useRef<HTMLDivElement>(null);
   const over = useRef<HTMLImageElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const maps = useRef<{ a?: Texture; b?: Texture }>({});
+  const maps = useRef<{ a?: Texture; b?: Texture; shape?: number }>({});
+  const [start] = useState(now);
   const tilt = useRef<Spring>({ x: now / 100, v: 0 });
 
   const wake = useLoop(
     root,
-    (dt) => spring(tilt.current, now / 100, 130, 15, dt, 0.0004),
+    (dt) => spring(tilt.current, clamp(now, 0, 100) / 100, 130, 15, dt, 0.0004),
     () => {
       const t = tilt.current.x;
-      const { a, b } = maps.current;
+      const { a, b, shape = 1 } = maps.current;
+      const r = shape / ratio;
       if (!canvas.current || !card.current || !over.current) return;
-      const drawn = !!a && !!b && shade(canvas.current, FRAG, { tilt: t, pitch }, { a, b });
+      const drawn = !!a && !!b && shade(canvas.current, FRAG, { tilt: t, pitch: Math.max(1, pitch), crop: [Math.min(1, 1 / r), Math.min(1, r)] }, { a, b });
       card.current.toggleAttribute("data-live", drawn);
       // Without WebGL the plain pictures fade into each other.
       over.current.style.opacity = `${drawn ? 0 : clamp((t - 0.35) / 0.3, 0, 1)}`;
@@ -59,10 +61,15 @@ export function LenticularCompare({ label, before, after, ratio = 1.45, value, d
     Promise.all([load(before.src), load(after.src)]).then(
       ([a, b]) => {
         if (!live) return;
-        maps.current = { a, b };
+        const img = a.data as HTMLImageElement;
+        maps.current = { a, b, shape: img.naturalWidth / img.naturalHeight };
         wake();
       },
-      () => {}, // The plain image underneath stays visible.
+      () => {
+        if (!live) return;
+        maps.current = {}; // The plain images show instead.
+        wake();
+      },
     );
     return () => {
       live = false;
@@ -74,7 +81,7 @@ export function LenticularCompare({ label, before, after, ratio = 1.45, value, d
       <style href="fg-lenti" precedence="fidget">{css}</style>
       <div ref={card} className="fg-lenti-card" style={{ aspectRatio: ratio }}>
         <img src={before.src} alt={before.alt} />
-        <img ref={over} src={after.src} alt={after.alt} style={{ opacity: 0 }} />
+        <img ref={over} src={after.src} alt={after.alt} style={{ opacity: start < 50 ? 0 : 1 }} />
         <canvas ref={canvas} aria-hidden="true" />
       </div>
       <input type="range" aria-label={label} min={0} max={100} value={now} aria-valuetext={now < 50 ? before.alt : after.alt} onChange={(e) => set(+e.target.value)} />
@@ -85,7 +92,7 @@ export function LenticularCompare({ label, before, after, ratio = 1.45, value, d
 // The sheet is turned in here and not with a CSS transform. Turning a finished picture squeezes ribs this fine
 // off the pixel grid, and whole groups of them double up or vanish.
 const FRAG = `
-uniform sampler2D a,b;uniform float tilt,pitch;
+uniform sampler2D a,b;uniform float tilt,pitch;uniform vec2 crop;
 float sq(float x){return x*x;}
 void main(){
   vec2 W=R-vec2(28.,48.),q=P-R*.5; // the canvas is a little larger than the sheet, as in the css below
@@ -97,7 +104,7 @@ void main(){
   float inside=clamp(.5-d/max(length(vec2(dFdx(d),dFdy(d))),1e-4),0.,1.);
   // Eye angle changes across the sheet, so the flip travels over it like a wave.
   float eye=(tilt-.5)*2.6-(p.x/W.x-.5)*1.05;
-  vec2 uv=(p/W-.5)*.955+.5+vec2(eye*.010,0.); // enough overscan that the parallax never runs off the picture
+  vec2 uv=(p/W-.5)*.955+.5+vec2(eye*.010,0.);uv=(uv-.5)*crop+.5; // enough overscan that the parallax never runs off the picture
   vec3 A=texture(a,uv).rgb,B=texture(b,uv).rgb;
   // Each pixel averages the ribs it covers, so they stay even at any angle.
   int n=S<1.5?5:3;
@@ -124,10 +131,10 @@ const css = `
 /* Smaller than the sheet, so that its shadow never shows an edge when the sheet turns. */
 .fg-lenti-card::before{content:"";position:absolute;inset:30px;box-shadow:0 34px 50px #000000b3}
 .fg-lenti-card img{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;object-fit:cover}
-.fg-lenti-card canvas{position:absolute;inset:-24px -14px;width:calc(100% + 28px);height:calc(100% + 48px)}
+.fg-lenti-card canvas{position:absolute;inset:-24px -14px;width:calc(100% + 28px);height:calc(100% + 48px);pointer-events:none}
 .fg-lenti-card[data-live]{background:none}
 .fg-lenti-card[data-live] img{opacity:0}
-.fg-lenti input{appearance:none;position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+.fg-lenti input{appearance:none;position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;overflow:hidden;touch-action:pan-y}
 .fg-lenti input::-webkit-slider-thumb{appearance:none;width:60px;height:400px}
 .fg-lenti:has(input:focus-visible){outline:2px solid currentColor;outline-offset:8px;border-radius:12px}
 `;

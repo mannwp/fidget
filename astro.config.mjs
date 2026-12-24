@@ -7,7 +7,7 @@ import { missing } from "./src/data/details.ts";
 const own = process.env.VERCEL_PROJECT_PRODUCTION_URL;
 const site = process.env.SITE_URL ?? (own ? `https://${own}` : "http://localhost:4321");
 if (process.argv.includes("build")) {
-  if (site.includes("localhost")) {
+  if (!process.env.SITE_URL && site.includes("localhost")) {
     const why = "SITE_URL is not set, so every link and install command in this build points at localhost.";
     if (process.env.CI) throw new Error(why);
     console.warn(`\n  ${why}`);

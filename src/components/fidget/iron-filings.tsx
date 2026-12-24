@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useId, useRef } from "react";
-import { calm, clamp, fit, spring, useLoop, useValue, type Spring } from "@/lib/fidget";
+import { calm, clamp, fit, spring, useLoop, useReset, useValue, type Spring } from "@/lib/fidget";
 
 export interface IronFilingsProps {
   /** Accessible name for the group. */
@@ -25,7 +25,7 @@ type Filing = { hx: number; hy: number; x: number; y: number; a: number; s: numb
 /** A segmented control with a bar magnet under the selection. The filings trace its field. */
 export function IronFilings({ label, options, value, defaultValue, onChange, name, density = 2.6, className }: IronFilingsProps) {
   const [now, set] = useValue(value, defaultValue ?? options[0].value, onChange);
-  const at = Math.max(0, options.findIndex((o) => o.value === now));
+  const at = options.findIndex((o) => o.value === now);
   const words = options.map((o) => o.label).join();
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
@@ -87,7 +87,7 @@ export function IronFilings({ label, options, value, defaultValue, onChange, nam
       if (m) {
         m.style.width = `${(half.current * 2).toFixed(1)}px`;
         m.style.transform = `translate(${(x.current.x - half.current).toFixed(1)}px,-50%) rotate(${clamp(x.current.v * 0.006, -7, 7).toFixed(2)}deg)`;
-        m.style.visibility = "visible";
+        m.style.visibility = at < 0 ? "hidden" : "visible";
       }
       g.clearRect(0, 0, w, h);
       g.lineCap = "round";
@@ -141,10 +141,13 @@ export function IronFilings({ label, options, value, defaultValue, onChange, nam
       wake();
     };
     lay();
-    const ro = new ResizeObserver(() => (root.current!.clientWidth !== area.current.w || root.current!.clientHeight !== area.current.h) && lay());
+    const ro = new ResizeObserver(() => (root.current!.clientWidth !== area.current.w || root.current!.clientHeight !== area.current.h) ? lay() : wake());
     ro.observe(root.current!);
+    for (const el of cells.current) if (el) ro.observe(el);
     return () => ro.disconnect();
   }, [density, words, wake]);
+
+  useReset(root, () => value === undefined && set(defaultValue ?? options[0].value));
 
   return (
     <div ref={root} role="radiogroup" aria-label={label} className={`fg-iron ${className ?? ""}`}>
@@ -170,10 +173,10 @@ const css = `
 .fg-iron{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;width:520px;max-width:100%;height:260px;color:#14161b}
 .fg-iron canvas{position:absolute;inset:0;width:100%;height:100%}
 .fg-iron-magnet{visibility:hidden;position:absolute;left:0;top:50%;height:44px;border-radius:99px;background:linear-gradient(#4a4d53,#1d1f23 34%,#131417 78%,#26282d);box-shadow:inset 0 1px 0 #ffffff59,inset 0 0 0 .5px #000,0 1px 2px #0005,0 10px 18px -8px #0008}
-.fg-iron label{position:relative;padding:11px 24px;font-size:16px;font-weight:560;cursor:pointer;border-radius:8px}
-.fg-iron label span{position:relative;transition:color .18s}
+.fg-iron label{position:relative;min-width:0;padding:11px 24px;font-size:16px;font-weight:560;cursor:pointer;border-radius:8px}
+.fg-iron label span{position:relative;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:color .18s}
 .fg-iron input{appearance:none;position:absolute;inset:0;margin:0;cursor:pointer;border-radius:8px}
 .fg-iron input:focus-visible{outline:3px solid currentColor;outline-offset:4px}
-.fg-iron label:has(:checked) span{color:#fff}
+.fg-iron-magnet[style*=visible]~label:has(:checked) span{color:#fff}
 @media (max-width:420px){.fg-iron label{padding:12px 16px;font-size:15px}}
 `;

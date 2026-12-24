@@ -1,5 +1,5 @@
 "use client";
-import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { calm, clamp, spring, useLoop, useValue, type Spring } from "@/lib/fidget";
 
 export interface FocusTabsProps {
@@ -18,13 +18,14 @@ export interface FocusTabsProps {
 
 /** Tabs at different distances from the lens. Choosing one racks the focus, breathing and all. */
 export function FocusTabs({ label, tabs, value, defaultValue, onChange, className }: FocusTabsProps) {
-  const [now, set] = useValue(value, defaultValue ?? tabs[0].id, onChange);
+  const [now, set] = useValue(value, defaultValue ?? tabs[0]?.id ?? "", onChange);
   const at = Math.max(0, tabs.findIndex((t) => t.id === now));
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const marks = useRef<(HTMLButtonElement | null)[]>([]);
   const panes = useRef<(HTMLDivElement | null)[]>([]);
   const lens = useRef<Spring>({ x: at, v: 0 });
+  const [first] = useState(at); // React must not touch the opacity the loop is animating
   const peek = useRef<number | null>(null);
 
   const wake = useLoop(
@@ -57,9 +58,11 @@ export function FocusTabs({ label, tabs, value, defaultValue, onChange, classNam
   );
 
   const keys = (e: KeyboardEvent) => {
-    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    const ahead = getComputedStyle(e.currentTarget).direction === "rtl" ? -1 : 1;
+    const to = { ArrowRight: at + ahead, ArrowLeft: at - ahead, Home: 0, End: tabs.length - 1 }[e.key];
     if (to === undefined) return;
     e.preventDefault();
+    peek.current = null;
     const next = (to + tabs.length) % tabs.length;
     set(tabs[next].id);
     marks.current[next]?.focus();
@@ -80,9 +83,9 @@ export function FocusTabs({ label, tabs, value, defaultValue, onChange, classNam
             }}
             type="button"
             role="tab"
-            id={`${id}${t.id}t`}
+            id={`${id}${i}t`}
             aria-selected={i === at}
-            aria-controls={`${id}${t.id}p`}
+            aria-controls={`${id}${i}p`}
             tabIndex={i === at ? 0 : -1}
             onClick={() => {
               peek.current = null;
@@ -103,10 +106,10 @@ export function FocusTabs({ label, tabs, value, defaultValue, onChange, classNam
               panes.current[i] = el;
             }}
             role="tabpanel"
-            id={`${id}${t.id}p`}
-            aria-labelledby={`${id}${t.id}t`}
+            id={`${id}${i}p`}
+            aria-labelledby={`${id}${i}t`}
             inert={i !== at}
-            style={{ opacity: i === at ? 1 : 0 }}
+            style={{ opacity: i === first ? 1 : 0 }}
           >
             {t.content}
           </div>

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { calm, clamp, fit, useLoop, useValue } from "@/lib/fidget";
 
 export type DateRange = { start: string | null; end: string | null };
@@ -68,7 +68,9 @@ export function HighlighterCalendar({ label, month, value, defaultValue = { star
       if (!f) return;
       const { g, w, h } = f;
       g.clearRect(0, 0, w, h);
-      const { days: marked, at, rev } = pen.current;
+      const { days: marked, at } = pen.current;
+      const { color, direction } = getComputedStyle(g.canvas);
+      const rev = pen.current.rev !== (direction === "rtl");
       // One stroke per week row, each covering part of the pen's travel.
       const rows: { x0: number; x1: number; y: number; h: number; seed: number }[] = [];
       marked.forEach((d, i) => {
@@ -80,7 +82,7 @@ export function HighlighterCalendar({ label, month, value, defaultValue = { star
         if (rows.at(-1)?.y !== y) rows.push({ x0: rev ? l + cw : l, x1: 0, y, h: ch, seed: t + 1 });
         rows.at(-1)!.x1 = rev ? l + cw * (1 - part) : l + cw * part;
       });
-      for (const r of rows) stroke(g, Math.min(r.x0, r.x1) - 1, Math.max(r.x0, r.x1) + 1, r.y, Math.min(25, r.h * 0.62), r.seed, ink);
+      for (const r of rows) stroke(g, Math.min(r.x0, r.x1) - 1, Math.max(r.x0, r.x1) + 1, r.y, Math.min(25, r.h * 0.62), r.seed, color);
     },
   );
   useEffect(() => {
@@ -93,7 +95,7 @@ export function HighlighterCalendar({ label, month, value, defaultValue = { star
     // Picking the end before the start swaps them. The ink is already there, so it is not drawn again.
     const swapped = seen.length > 0 && seen.length === p.to && seen[0] === p.days[p.to - 1] && seen.at(-1) === p.days[0];
     pen.current = { from: start, days: seen, at: same || swapped ? Math.min(p.at, seen.length + 1) : 0, to: seen.length, rev: backwards };
-    if (same && p.at > seen.length) pen.current.days = p.days.slice(0, Math.ceil(p.at));
+    if (same && p.rev === backwards && p.at > seen.length) pen.current.days = p.days.slice(0, Math.ceil(p.at));
   }, [from, to, backwards, days, range.start]);
 
   const pick = (d: string) => {
@@ -104,29 +106,36 @@ export function HighlighterCalendar({ label, month, value, defaultValue = { star
     const d = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + n, 1));
     setPage(key(d).slice(0, 7));
   };
+  // The day may be in a month that is only now being drawn.
+  const goTo = useRef("");
+  useLayoutEffect(() => {
+    if (goTo.current) cells.current.get(goTo.current)?.focus();
+    goTo.current = "";
+  });
   const keys = (e: KeyboardEvent, d: string) => {
-    const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 7, ArrowUp: -7 }[e.key];
+    const on = getComputedStyle(e.currentTarget).direction === "rtl" ? -1 : 1;
+    const step = { ArrowRight: on, ArrowLeft: -on, ArrowDown: 7, ArrowUp: -7 }[e.key];
     if (!step) return;
     e.preventDefault();
     const next = shift(d, step);
     if (!next.startsWith(page)) turn(Math.sign(step));
     setCursor(next);
     setOver(next);
-    requestAnimationFrame(() => requestAnimationFrame(() => cells.current.get(next)?.focus()));
+    goTo.current = next;
   };
-  const say = (d: string) => day(d).toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  const say = (d: string) => day(d).toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long", calendar: "gregory", timeZone: "UTC" });
   const stop = (cursor?.startsWith(page) && cursor) || (range.start?.startsWith(page) && range.start) || `${page}-01`;
 
   return (
     <div ref={root} role="group" aria-label={label} className={`fg-high ${className ?? ""}`}>
       <style href="fg-high" precedence="fidget">{css}</style>
       <header>
-        <strong aria-live="polite">{first.toLocaleDateString(locale, { month: "long", year: "numeric", timeZone: "UTC" })}</strong>
+        <strong aria-live="polite">{first.toLocaleDateString(locale, { month: "long", year: "numeric", calendar: "gregory", timeZone: "UTC" })}</strong>
         <button type="button" aria-label="Previous month" onClick={() => turn(-1)}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 5l-5 5 5 5" /></svg></button>
         <button type="button" aria-label="Next month" onClick={() => turn(1)}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 5l5 5-5 5" /></svg></button>
       </header>
       <div className="fg-high-days" onPointerLeave={() => setOver(null)}>
-        <canvas ref={canvas} aria-hidden="true" />
+        <canvas ref={canvas} aria-hidden="true" style={{ color: ink }} />
         {Array.from({ length: 7 }, (_, i) => (
           <span key={i} aria-hidden="true">{new Date(Date.UTC(2024, 0, i + 1)).toLocaleDateString(locale, { weekday: "narrow", timeZone: "UTC" })}</span>
         ))}
@@ -186,7 +195,7 @@ function stroke(g: CanvasRenderingContext2D, x0: number, x1: number, y: number, 
   for (const [x, dir] of [[x0, 1], [x1, -1]] as const) {
     const pool = g.createLinearGradient(x - dir * slant, 0, x + dir * 11, 0);
     pool.addColorStop(0, ink);
-    pool.addColorStop(1, `${ink}00`);
+    pool.addColorStop(1, `rgb(from ${ink} r g b / 0)`);
     g.globalAlpha = 0.55;
     g.fillStyle = pool;
     g.fillRect(x0 - 20, y - h, x1 - x0 + 40, h * 2);
@@ -204,6 +213,7 @@ const css = `
 .fg-high header strong{flex:1;font-size:17px;font-weight:620;letter-spacing:-.01em}
 .fg-high header button{appearance:none;display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:10px;background:none;color:inherit;cursor:pointer}
 .fg-high header svg{width:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.fg-high header svg:dir(rtl){scale:-1 1}
 .fg-high-days{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(7,1fr);row-gap:2px}
 .fg-high-days canvas{position:absolute;inset:0 -10px;z-index:1;width:calc(100% + 20px);height:100%;pointer-events:none;mix-blend-mode:multiply}
 .fg-high-days span{padding:4px 0 8px;text-align:center;font-size:13px;color:#61666f}
