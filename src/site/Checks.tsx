@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { BlownFuse } from "@/components/fidget/blown-fuse";
 import { BarrierStepper } from "@/components/fidget/barrier-stepper";
 import { DarkroomImage } from "@/components/fidget/darkroom-image";
 import { FerrofluidButton } from "@/components/fidget/ferrofluid-button";
+import { FoldedStars } from "@/components/fidget/folded-stars";
 import { FrostProgress } from "@/components/fidget/frost-progress";
 import { HarpChart } from "@/components/fidget/harp-chart";
 import { HighlighterCalendar } from "@/components/fidget/highlighter-calendar";
@@ -14,6 +16,7 @@ import { RopePassword } from "@/components/fidget/rope-password";
 import { toast, VellumToasts } from "@/components/fidget/vellum-toasts";
 import { WaxSeal } from "@/components/fidget/wax-seal";
 import { CrystalButton } from "@/components/fidget/crystal-button";
+import { ZipAccordion } from "@/components/fidget/zip-accordion";
 
 const grey = { src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='331'%3E%3Crect width='480' height='331' fill='%23888'/%3E%3C/svg%3E", alt: "Grey" };
 const calls: Record<string, unknown[]> = {};
@@ -44,11 +47,18 @@ export default function Checks() {
         <HighlighterCalendar label="Gold" month="2027-04" ink="gold" />
         <div id="crystal"><CrystalButton seconds={0.3} reset={200} onConfirm={log("crystal")}>Hold</CrystalButton></div>
       </div>
+      <div id="own">
+        <BlownFuse title="Your own markup" onRetry={() => Promise.resolve()}>Please <strong>check</strong> it. <button type="button">Help</button></BlownFuse>
+        <ZipAccordion items={["Zip one", "Zip two"].slice(b ? 1 : 0).map((title) => ({ title, content: <><h4>Inside</h4><button type="button">Contact us</button><strong>bold</strong></> }))} />
+        {/* The same tags with nothing around them. */}
+        <div id="plain"><h4>Inside</h4><button type="button">Contact us</button><strong>bold</strong></div>
+      </div>
       <form id="form" onSubmit={(e) => e.preventDefault()}>
         <LetterpressField label="Name" defaultValue="Ines" />
         <LetterpressField label="Pin" type="password" defaultValue="hunter2" />
         <RopePassword label="Password" />
         <WaxSeal label="Agree" />
+        <FoldedStars label="Rate" defaultValue={2} />
         <button type="reset">Reset</button>
       </form>
       <VellumToasts />

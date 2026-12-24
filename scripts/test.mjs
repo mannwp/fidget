@@ -28,6 +28,8 @@ async function open(path, options = {}) {
   page.on("console", (m) => ["error", "warning"].includes(m.type()) && !/ReadPixels/.test(m.text()) && errors.push(m.text()));
   const res = await page.goto(base + path, { waitUntil: "load" });
   await page.waitForFunction(() => !document.querySelector("astro-island[ssr][client=load]"));
+  // On a stage the part is a file of its own, which can come later than the page around it. Keys pressed before that are lost.
+  if (path.startsWith("/stage/")) await page.waitForFunction(() => Object.keys(document.querySelector("astro-island [class^=fg-]") ?? {}).some((k) => k.startsWith("__react")));
   return { page, errors, res, close: () => context.close() };
 }
 // Keyboard only wherever the part has keyboard behaviour. Each runs twice: normally and with reduced motion.
@@ -132,12 +134,67 @@ jobs.push(["odd values, form reset and long lives", async () => {
   await p.fill("#form >> internal:label=\"Name\"i", "Someone else");
   await p.fill(".fg-rope input", "tin boat on a long lake");
   await p.locator("[type=checkbox]").press("Space");
+  await p.getByLabel("5 stars").press("Space");
   await p.locator("[type=reset]").press("Enter");
-  await eventually(async () => assert.deepEqual(await p.evaluate(() => [document.querySelector(".fg-press-view").textContent, document.querySelector(".fg-rope input").value, document.querySelector(".fg-rope output").textContent, document.querySelector("[type=checkbox]").checked]), ["Ines", "", "", false]));
+  await eventually(async () => assert.deepEqual(await p.evaluate(() => [document.querySelector(".fg-press-view").textContent, document.querySelector(".fg-rope input").value, document.querySelector(".fg-rope output").textContent, document.querySelector("[type=checkbox]").checked, document.querySelectorAll(".fg-stars [data-on]").length]), ["Ines", "", "", false, 2]));
 
   await p.evaluate(() => { globalThis.toast("Stays", { duration: Infinity }); for (let i = 0; i < 7; i++) globalThis.toast(`Goes ${i}`, { duration: 300 }); });
   await eventually(async () => assert.match(await p.textContent(".fg-vellum"), /^(?!.*Goes).*Stays/s));
   assert.deepEqual(errors, []);
+  await close();
+}]);
+jobs.push(["your own content, a new list and a new theme", async () => {
+  const { page: p, errors, close } = await open("/stage/checks", { viewport: { width: 900, height: 2800 }, reducedMotion: "reduce" });
+  await p.click("text=Zip one");
+  const look = (sel) => p.locator(sel).first().evaluate((el) => ["display", "fontWeight", "marginTop", "paddingTop", "paddingLeft", "borderTopWidth", "backgroundColor", "minHeight"].map((k) => `${k} ${getComputedStyle(el)[k]}`));
+  for (const [mine, plain] of [[".fg-zip-body button", "button"], [".fg-zip-body h4", "h4"], [".fg-fuse-more strong", "strong"], [".fg-fuse-more button", "button"]])
+    assert.deepEqual(await look(`#own ${mine}`), await look(`#plain ${plain}`), `${mine} must look the way its page made it`);
+  // The canvases take their colour from the text around them.
+  const drawn = () => p.evaluate(() => ["#own .fg-zip-line>canvas", "#harp canvas"].map((q) => document.querySelector(q).toDataURL()));
+  const before = await drawn();
+  await p.evaluate(() => (document.body.style.color = "#c03030"));
+  await eventually(async () => (await drawn()).forEach((now, i) => assert.notEqual(now, before[i], `canvas ${i} kept the old colour`)));
+  await p.locator("#change").press("Enter");
+  await eventually(async () => assert.equal(await p.locator("text=Zip one").count(), 0));
+  assert.equal(await p.locator("#own [aria-expanded=true]").count(), 0, "the row after a removed one stays shut");
+  assert.deepEqual(errors, []);
+  await close();
+}]);
+jobs.push(["right-to-left pages", async () => {
+  // What is really on the screen, because the canvas is turned round after it is drawn.
+  const at = async (p, sel, ...xs) => {
+    const shot = (await p.locator(sel).first().screenshot()).toString("base64");
+    return p.evaluate(async ([shot, xs]) => {
+      const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${shot}`)).blob());
+      const g = new OffscreenCanvas(img.width, img.height).getContext("2d");
+      g.drawImage(img, 0, 0);
+      return xs.map((x) => { const d = g.getImageData(x * img.width - 6, img.height / 2 - 4, 12, 8).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += d[i] - d[i + 2]; return sum / 96; });
+    }, [shot, xs]);
+  };
+  const stars = await open("/stage/folded-stars");
+  await stars.page.evaluate(() => (document.documentElement.dir = "rtl"));
+  await stars.page.getByLabel("1 star", { exact: true }).press("Space");
+  await stars.page.mouse.move(5, 5);
+  await eventually(async () => {
+    const [left, right] = await at(stars.page, ".fg-stars-row", 0.1, 0.9);
+    assert.ok(right > 60 && left < 30, `the first star is on the right: ${left} ${right}`);
+  });
+  await stars.close();
+  const { page: p, close } = await open("/stage/zip-accordion");
+  await p.evaluate(() => {
+    document.documentElement.dir = "rtl";
+    globalThis.cuts = [];
+    const body = document.querySelectorAll(".fg-zip-body")[1];
+    new MutationObserver(() => globalThis.cuts.push([body.style.clipPath, body.offsetWidth])).observe(body, { attributes: true });
+  });
+  await p.locator(".fg-zip-ask").nth(1).click();
+  await eventually(async () => assert.equal(await p.locator("[role=region]").nth(1).evaluate((el) => el.style.height), "auto"));
+  // Halfway open, the text shows from the right: the cut is deepest there and has no depth on the left.
+  const cuts = (await p.evaluate(() => globalThis.cuts)).filter(([c]) => c.startsWith("polygon"));
+  assert.ok(cuts.length > 3, "the zip was seen moving");
+  const deep = cuts.map(([c]) => c.match(/-?[\d.]+px/g).map(parseFloat)).map((n) => { const end = n.slice(4); return { left: end[1], right: end.at(-1), x: end.at(-2) }; });
+  assert.ok(deep.some((d) => d.right > 20 && d.left === 0), JSON.stringify(deep.slice(0, 5)));
+  assert.ok(deep.every((d, i) => Math.abs(d.x - cuts[i][1]) < 1), "the last corner is at the right edge");
   await close();
 }]);
 jobs.push(["callbacks fire once each", async () => {
@@ -189,6 +246,9 @@ for (const slug of slugs)
 for (const width of [360, 820, 1440])
   jobs.push([`home at ${width}px`, async () => {
     const { page, errors, close } = await open("/", { viewport: { width, height: 900 } });
+    // Every tile, however many pages of them there are.
+    for (let left = Math.ceil(slugs.length / PAGE) - 1; left > 0; left--) await page.locator("#more button").press("Enter");
+    assert.equal((await shown(page)).length, slugs.length);
     const height = await page.evaluate(() => document.documentElement.scrollHeight);
     for (let y = 0; y < height; y += 500) {
       await page.evaluate((top) => scrollTo({ top, behavior: "instant" }), y);
@@ -316,12 +376,12 @@ jobs.push(["markdown for agents at the same address", async () => {
 const shown = (p) => p.evaluate(() => [...document.querySelectorAll(".tile:not([hidden])")].map((t) => t.dataset.slug));
 jobs.push(["finder", async () => {
   const { page: p, errors, close } = await open("/", { viewport: { width: 1440, height: 900 } });
-  assert.equal((await shown(p)).length, slugs.length);
+  assert.equal((await shown(p)).length, Math.min(PAGE, slugs.length));
   await p.keyboard.press("/");
   await p.keyboard.type("dark mode");
   assert.deepEqual(await shown(p), ["eclipse-toggle"]);
   await p.click("#wipe");
-  await eventually(async () => assert.equal((await shown(p)).length, slugs.length));
+  await eventually(async () => assert.equal((await shown(p)).length, Math.min(PAGE, slugs.length)));
   assert.ok(await p.evaluate(() => document.activeElement.name === "q"), "clearing keeps you in the search");
   // The marker ends up exactly on the chosen type.
   await p.locator("[name=type][value='']").focus();
@@ -342,7 +402,7 @@ jobs.push(["finder", async () => {
   await p.keyboard.type("zzz");
   assert.deepEqual(await shown(p), []);
   await p.click("text=Show all components");
-  await eventually(async () => assert.equal((await shown(p)).length, slugs.length));
+  await eventually(async () => assert.equal((await shown(p)).length, Math.min(PAGE, slugs.length)));
   await p.check("[name=type][value=inputs]");
   await p.check("[name=view][value=list]");
   const address = p.url();
@@ -435,7 +495,7 @@ assert.ok(jobs.length, "no check has that name");
 const total = jobs.length;
 await Promise.all(Array.from({ length: 6 }, async () => {
   for (let job; (job = jobs.shift()); )
-    try { await job[1](); passed++; } catch (e) { failures.push(`${job[0]}: ${e.message.split("\n").slice(0, 6).join(" ")}`); }
+    try { await job[1](); passed++; } catch (e) { failures.push(`${job[0]}: ${e.message.split("\n").slice(0, 6).join(" ")} ${e.stack.match(/(parts|scripts)\/[^\s)]*(drive|test)\.mjs:\d+/)?.[0] ?? ""}`); }
 }));
 await browser.close();
 await server.stop();
