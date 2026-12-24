@@ -100,7 +100,7 @@ const css = `
 .fg-punch[data-light=full]{--lamp:#fffdf4}
 .fg-punch[data-light=wrong]{--lamp:#ff8f78}
 .fg-punch label{font-size:15px}
-.fg-punch-desk{position:relative;max-width:100%}
+.fg-punch-desk{direction:ltr;position:relative;max-width:100%}
 .fg-punch-row{display:flex;padding:0 18px;font-size:46px;font-weight:720;font-variant-numeric:tabular-nums;line-height:92px}
 .fg-punch-row span{position:relative;width:50px;height:92px;text-align:center}
 .fg-punch-desk>.fg-punch-row{position:absolute;inset:0}

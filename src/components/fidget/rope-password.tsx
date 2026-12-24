@@ -131,6 +131,7 @@ const css = `
 @media (hover:hover){.fg-rope button:hover{opacity:1}}
 .fg-rope button:focus-visible{outline:2px solid currentColor;opacity:1}
 .fg-rope canvas{position:absolute;left:0;bottom:0;width:100%;height:28px;pointer-events:none}
+.fg-rope:dir(rtl) canvas{transform:scaleX(-1)}
 .fg-rope canvas:not([data-live]){background:linear-gradient(currentColor 0 0) 0 50%/100% 1px no-repeat}
 .fg-rope:has(input:focus-visible) label{opacity:1}
 .fg-rope output{min-height:1.4em;font-size:15px}
