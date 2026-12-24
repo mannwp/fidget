@@ -160,7 +160,7 @@ const schema = {
   @media (hover:hover){.tile:hover .tag h2 :global(.icon){opacity:.7;translate:0 0}.tag h2 a:hover~:global(.icon){opacity:1;translate:3px 0}.tag h2 a:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}}
   .tile :focus-visible{outline-color:currentColor}
   .tag{transition:color .8s}
-  .tile:has(:global(.demo-sky[data-dark])) .tag{color:#fff}
+  .tile:has(:global(.demo-sky[data-dark])) .tag{--bg:var(--night);--fg:#fff;color:#fff}
 
   [hidden]{display:none!important}
   /* Room for the sticky bar, so nothing you jump or tab to ends up under it. */
@@ -190,7 +190,7 @@ const schema = {
   .try button{appearance:none;min-height:40px;padding:0 10px;border:0;border-radius:99px;background:none;color:var(--ink);font:inherit;font-weight:530;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;cursor:pointer}
   @media (hover:hover){.try button:hover{background:#14151a12}}
 
-  .agents{display:grid;grid-template-columns:5fr 7fr;gap:40px clamp(32px,6vw,96px);padding:clamp(72px,9vw,144px) var(--pad);background:var(--night);color:#fff}
+  .agents{display:grid;grid-template-columns:5fr 7fr;gap:40px clamp(32px,6vw,96px);padding:clamp(72px,9vw,144px) var(--pad);--bg:var(--night);--fg:#fff;background:var(--bg);color:var(--fg)}
   .agents h2{font-size:clamp(32px,3.9vw,58px)}
   .pitch>p{margin-top:20px;font-size:19px;max-width:30em;color:#d3d5da}
   .agents .btn{min-width:276px;margin-top:28px;padding-left:18px}

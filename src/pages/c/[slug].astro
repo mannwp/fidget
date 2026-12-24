@@ -37,7 +37,7 @@ const schema = {
 const theme = "github-light-high-contrast";
 ---
 <Base title={title} description={p.seo} path={path} image={`/og/${p.slug}.png`} markdown={`${path}.md`} schema={schema}>
-  <div class="stage big" style={`background:${p.bg};color:${p.ink}`}><Stage slug={p.slug} client:load /></div>
+  <div class="stage big" style={`--bg:${p.bg};--fg:${p.ink}`}><Stage slug={p.slug} client:load /></div>
 
   <div class="page">
     <header>
@@ -103,13 +103,13 @@ const theme = "github-light-high-contrast";
   {near.length > 0 && <nav class="near" aria-labelledby="near">
     <header><h2 id="near">More {p.type.toLowerCase()}</h2><a href={`/?type=${p.type.toLowerCase()}#parts`}>See all {kin.length}</a></header>
     <div>
-      {near.map((n) => <a href={`/c/${n.slug}`} style={`background:${n.bg};color:${n.ink}`}><img src={`/thumb/${n.slug}.webp`} alt="" width="224" height="140" loading="lazy" /><span><strong>{n.name}</strong><span>{n.role}</span></span></a>)}
+      {near.map((n) => <a href={`/c/${n.slug}`} style={`--bg:${n.bg};--fg:${n.ink}`}><img src={`/thumb/${n.slug}.webp`} alt="" width="224" height="140" loading="lazy" /><span><strong>{n.name}</strong><span>{n.role}</span></span></a>)}
     </div>
   </nav>}
 </Base>
 
 <style>
-  .big{min-height:min(620px,74vh);border-block:1px solid var(--line);padding:56px var(--pad)}
+  .big{background:var(--bg);color:var(--fg);min-height:min(620px,74vh);border-block:1px solid var(--line);padding:56px var(--pad)}
   .page{display:grid;grid-template-columns:4fr 8fr;gap:48px clamp(32px,6vw,96px);padding:clamp(40px,5vw,76px) var(--pad) clamp(64px,8vw,120px)}
   .page>header{position:sticky;top:32px;align-self:start}
   h1{font-size:clamp(34px,3.6vw,52px)}
@@ -148,7 +148,7 @@ const theme = "github-light-high-contrast";
   .near h2{font-size:24px;font-weight:600;letter-spacing:-.02em}
   .near header a{padding:8px 0;font-weight:520;text-decoration-thickness:1px;text-underline-offset:4px}
   .near>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:1px;border-top:1px solid var(--line);background:#dcdcda}
-  .near>div a{display:flex;align-items:center;gap:clamp(14px,1.6vw,28px);min-width:0;padding:18px var(--pad) 18px clamp(18px,1.6vw,28px);text-decoration:none;overflow:clip}
+  .near>div a{background:var(--bg);color:var(--fg);display:flex;align-items:center;gap:clamp(14px,1.6vw,28px);min-width:0;padding:18px var(--pad) 18px clamp(18px,1.6vw,28px);text-decoration:none;overflow:clip}
   .near img{flex:none;width:clamp(112px,13vw,200px);height:auto;transition:scale .25s var(--ease)}
   .near a>span{display:grid;gap:4px;min-width:0}
   .near strong{font-size:clamp(19px,1.6vw,24px);font-weight:560;letter-spacing:-.02em;line-height:1.15}

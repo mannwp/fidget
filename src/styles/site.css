@@ -1,14 +1,17 @@
 @import "@fontsource-variable/special-gothic/wdth.css";
 @import "./demo.css";
 
-:root{--ink:#14151a;--paper:#f3f3f2;--night:#0c0d0f;--soft:#5b5f68;--line:#14151a1f;--pad:clamp(18px,3.2vw,48px);--ease:cubic-bezier(.23,1,.32,1);--r-s:6px;--r-m:10px;--r-l:14px;color-scheme:light}
+:root{--ink:#14151a;--paper:#f3f3f2;--night:#0c0d0f;--soft:#5b5f68;--line:#14151a1f;--bg:#fff;--fg:var(--ink);--pad:clamp(18px,3.2vw,48px);--ease:cubic-bezier(.23,1,.32,1);--r-s:6px;--r-m:10px;--r-l:14px;color-scheme:light}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:24px}
 body{margin:0;background:var(--paper);color:var(--ink);font-family:"Special Gothic Variable",system-ui,sans-serif;font-size:17px;line-height:1.5;-webkit-font-smoothing:antialiased}
 h1,h2,h3,p{margin:0}
 h1,h2{font-weight:520;letter-spacing:-.032em;line-height:1.05;text-wrap:balance}
 a{color:inherit}
-::selection{background:var(--ink);color:#fff}
+/* Selected text swaps the two colours of the surface it is on. Every surface that is not light on its own sets --bg and --fg. */
+::selection{background:var(--fg);color:var(--bg)}
+.btn,.skip,.demo-btn,.fg-ferro,.fg-memb{--bg:var(--ink);--fg:#fff}
+.btn:is(.quiet,.light),.demo-btn[data-quiet],.copy,kbd{--bg:#fff;--fg:var(--ink)}
 :focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 code,pre{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
 /* One slim bar for every code box. Chrome, Edge and Safari draw it from parts, Firefox from the two standard properties.
