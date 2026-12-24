@@ -1,5 +1,6 @@
 // Behaviour checks against the production build. Run `pnpm test` (builds first).
 // Node reads the catalogue's TypeScript directly, which needs version 22.18 or newer.
+import { availableParallelism } from "node:os";
 import { preview } from "astro";
 import { chromium } from "playwright";
 import { once } from "node:events";
@@ -521,7 +522,8 @@ jobs.push(["links, registry and agent files", async () => {
 if (process.argv[2]) jobs.splice(0, Infinity, ...jobs.filter(([name]) => name.includes(process.argv[2])));
 assert.ok(jobs.length, "no check has that name");
 const total = jobs.length;
-await Promise.all(Array.from({ length: 6 }, async () => {
+// Every page draws, so more pages than cores would starve the checks that watch the clock.
+await Promise.all(Array.from({ length: Math.min(6, availableParallelism()) }, async () => {
   for (let job; (job = jobs.shift()); )
     try { await job[1](); passed++; } catch (e) { failures.push(`${job[0]}: ${e.message.split("\n").slice(0, 6).join(" ")} ${e.stack.match(/(parts|scripts)\/[^\s)]*(drive|test)\.mjs:\d+/)?.[0] ?? ""}`); }
 }));
