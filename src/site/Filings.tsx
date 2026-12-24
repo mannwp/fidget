@@ -244,6 +244,9 @@ export default function Filings() {
       width = el.offsetWidth;
       const ratio = Math.min(devicePixelRatio || 1, 2);
       [c.width, c.height] = [Math.round(width * ratio), Math.round(el.offsetHeight * ratio)];
+      // A slow machine may be halfway through thinning them out. It goes on from there, and not all at once.
+      // Any other has no limit, so a word that gets wider fills up.
+      const most = Math.max(world.current?.f.n ?? 0, clock.current.keep);
       const w = (world.current = { ...build(width, el.offsetHeight), ratio });
       bx.current = { x: w.ball.x, v: 0 };
       by.current = { x: first && !calm() ? -w.ball.r * 2 : w.ball.y, v: 0 };
@@ -253,7 +256,7 @@ export default function Filings() {
         w.f.live.set(w.f.home);
       }
       paint.current = painter(c);
-      w.f.n = Math.min(w.f.n, clock.current.keep);
+      w.f.n = Math.min(w.f.n, most);
       clock.current.busy = true;
       if (steel.current) {
         steel.current.style.width = steel.current.style.height = `${w.ball.r * 3.2}px`;
