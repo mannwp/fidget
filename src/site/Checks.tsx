@@ -36,7 +36,7 @@ export default function Checks() {
       <div id="iron"><IronFilings label="Plan" options={[{ value: "a", label: "One" }, { value: "b", label: "Two" }]} density={b ? 0.6 : 2.6} /></div>
       <div id="calendar"><HighlighterCalendar label="Stay" month="2027-03" defaultValue={{ start: "2027-03-08", end: "2027-03-12" }} ink={b ? "#7cf5a5" : "#ffe600"} /></div>
       {[0.2, 0.23, 0.26, 0.29, 0.32, 0.35].map((s) => (
-        <DarkroomImage key={s} src="/demo/tetons.webp" alt="" width={100} height={80} seconds={s} onDeveloped={() => log("darkroom")(s)} />
+        <DarkroomImage key={s} src="/demo/cat-shades.webp" alt="" width={100} height={80} seconds={s} onDeveloped={() => log("darkroom")(s)} />
       ))}
       <div id="odd">
         <BarrierStepper label="Below" min={5} max={9} onChange={log("below")} />

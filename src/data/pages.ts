@@ -15,7 +15,7 @@ export const pages: Page[] = [
   {
     slug: "about",
     title: "About Fidget",
-    description: "What Fidget is, how its animated React components are built and tested, and where the photographs and typeface come from.",
+    description: "What Fidget is, how its animated React components are built and tested, and where the typeface comes from.",
     sections: [
       {
         text: [
@@ -33,7 +33,6 @@ export const pages: Page[] = [
       {
         title: "Credits",
         text: [
-          "The photograph of the Tetons and the Snake River is by Ansel Adams for the US National Park Service, 1942. The pictures of Europe by day and by night are from NASA Earth Observatory. All three are in the public domain.",
           "The typeface is Special Gothic, under the SIL Open Font License.",
         ],
       },

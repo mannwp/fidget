@@ -48,7 +48,7 @@ const url = `${site}${path}`;
     <main id="main"><slot /></main>
     <p id="said" class="sr" role="status"></p>
     <footer class="foot">
-      <p>Fidget is a set of React components.<br />Photographs: Ansel Adams for the US National Park Service, and NASA Earth Observatory.</p>
+      <p>Fidget is a set of React components.</p>
       <nav aria-label="Footer">
         <a href="/?view=list#parts">All components</a>
         {pages.map((p) => <a href={`/${p.slug}`}>{p.title.replace(" Fidget", "")}</a>)}

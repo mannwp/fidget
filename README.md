@@ -61,4 +61,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Agents start at [AGENTS.md](AGENTS.md).
 
 ## Licence and credits
 
-[MIT](LICENSE). The typeface is Special Gothic, under the SIL Open Font License. `public/demo/tetons.webp` is by Ansel Adams for the US National Park Service, 1942. `earth-day.webp` and `earth-night.webp` are from NASA Earth Observatory. All three are in the public domain.
+[MIT](LICENSE). The typeface is Special Gothic, under the SIL Open Font License. `public/demo/cat-shades.webp` is an edited photograph from Pexels, under the [Pexels License](https://www.pexels.com/license/) and not MIT.
