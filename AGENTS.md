@@ -22,5 +22,6 @@ A part that only passes its tests is half checked. Look at it: `node scripts/fil
 
 ## Read first
 
+- `CONTRIBUTING.md`, "Commit messages", before writing a commit or a pull request title. We use Conventional Commits.
 - `docs/new-component.md` when adding, renaming or removing a part.
 - `docs/drawing.md` when changing anything that uses canvas, a shader, `useLoop` or the pointer.
