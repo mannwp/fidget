@@ -126,7 +126,7 @@ url("data:image/webp;base64,UklGRgYEAABXRUJQVlA4WAoAAAAgAAAAfwAAfwAASUNDUMgBAAAA
 .fg-press:dir(rtl) i{display:inline;animation:none}
 .fg-press:has(input:disabled){opacity:.5}
 .fg-press input:autofill{-webkit-text-fill-color:#0000;transition:background-color 0s 999999s}
-.fg-press input::selection{background:#23211f26}
+.fg-press input::selection{background:#23211f26;color:#0000}
 @keyframes fg-press{0%{opacity:0;scale:1.22;translate:0 -5px}55%{opacity:1;scale:.975;translate:0 0}}
 @media (prefers-reduced-motion:reduce){.fg-press i{animation:none}}
 `;
