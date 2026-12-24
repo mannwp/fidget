@@ -1,0 +1,12 @@
+.demo-col{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:26px;width:100%}
+.demo-row{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.demo-btn{appearance:none;border:0;min-height:40px;padding:0 16px;border-radius:99px;background:#15171b;color:#fff;font-family:inherit;font-weight:550;font-size:15px;line-height:1;cursor:pointer;transition:scale .14s,opacity .2s}
+.demo-btn[data-quiet]{background:#15171b14;color:#15171b}
+.demo-btn:active{scale:.97}
+.demo-btn:focus-visible{outline:2px solid #15171b;outline-offset:3px}
+.demo-btn:disabled{opacity:.4;cursor:not-allowed}
+/* The eclipse takes the whole stage with it. */
+.demo-sky{display:grid;place-items:center;padding:40px}
+.demo-sky::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(circle at 50% 46%,#1b2036,#0a0b10 62%);opacity:0;transition:opacity 1.1s cubic-bezier(.5,0,.3,1)}
+.demo-sky[data-dark]{color:#fff}
+.demo-sky[data-dark]::before{opacity:1}

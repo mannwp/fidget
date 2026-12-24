@@ -1,0 +1,92 @@
+---
+import "@/styles/site.css";
+import { licence } from "@/data/details";
+import { pages } from "@/data/pages";
+import { site } from "@/data/source";
+interface Props { title: string; description: string; path: string; image: string; markdown?: string; schema: object }
+const { title, description, path, image, markdown, schema } = Astro.props;
+const url = `${site}${path}`;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {path === "/404" && <meta name="robots" content="noindex" />}
+    <link rel="canonical" href={url} />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="sitemap" href="/sitemap.xml" />
+    {markdown && <link rel="alternate" type="text/markdown" href={markdown} title="This page as markdown" />}
+    <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt" />
+    <meta name="theme-color" content="#f3f3f2" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Fidget" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={url} />
+    <meta property="og:image" content={`${site}${image}`} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={title} />
+    <meta property="og:locale" content="en_GB" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json" is:inline set:html={JSON.stringify(schema)} />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top">
+      <a class="mark" href="/" aria-label="Fidget, home"><span aria-hidden="true">F<i>ı</i>dget</span></a>
+      <nav aria-label="Main">
+        <a href="/#parts">Components</a>
+        <a href="/#agents">For agents</a>
+      </nav>
+    </header>
+    <main id="main"><slot /></main>
+    <p id="said" class="sr" role="status"></p>
+    <footer class="foot">
+      <p>Fidget is a set of React components.<br />Photographs: Ansel Adams for the US National Park Service, and NASA Earth Observatory.</p>
+      <nav aria-label="Footer">
+        <a href="/?view=list#parts">All components</a>
+        {pages.map((p) => <a href={`/${p.slug}`}>{p.title.replace(" Fidget", "")}</a>)}
+        {licence.name && (licence.url ? <a href={licence.url}>{licence.name} licence</a> : <span>{licence.name} licence</span>)}
+        <a href="/llms.txt">llms.txt</a>
+        <a href="/r/registry.json">Registry</a>
+      </nav>
+    </footer>
+  </body>
+</html>
+<script>
+  document.addEventListener("click", async (e) => {
+    const b = (e.target as Element).closest<HTMLElement>("[data-copy]");
+    if (!b) return;
+    const spot = b.querySelector<HTMLElement>("[data-said]");
+    const was = spot && (spot.dataset.was ??= spot.textContent ?? "");
+    let done = "yes";
+    try {
+      await navigator.clipboard.writeText(b.dataset.copy!);
+    } catch {
+      done = "no";
+    }
+    const text = done === "yes" ? "Copied" : "Couldn't copy";
+    b.dataset.done = done;
+    if (spot) spot.textContent = text;
+    document.querySelector("#said")!.textContent = text;
+    clearTimeout(+b.dataset.timer!);
+    b.dataset.timer = `${setTimeout(() => {
+      delete b.dataset.done;
+      if (spot) spot.textContent = was;
+      document.querySelector("#said")!.textContent = "";
+    }, 1600)}`;
+  });
+</script>
+<style>
+  .foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:20px 40px;padding:36px var(--pad) 44px;border-top:1px solid var(--line)}
+  .foot nav{display:flex;flex-wrap:wrap;gap:0 26px;margin-block:-8px}
+  .foot p{color:var(--soft)}
+  .foot nav>*{padding:8px 0}
+  .foot a{text-decoration:none;font-weight:520}
+</style>

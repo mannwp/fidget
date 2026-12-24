@@ -1,0 +1,18 @@
+---
+import Base from "@/layouts/Base.astro";
+import { FoggedSecret } from "@/components/fidget/fogged-secret";
+---
+<Base title="Page not found | Fidget" description="There is no page at this address." path="/404" image="/og/index.png" schema={{ "@context": "https://schema.org", "@type": "WebPage", name: "Page not found" }}>
+  <section>
+    <div>
+      <h1>There is no page here</h1>
+      <p>The address may have changed. Wipe the glass if you want to be sure, or go back to <a href="/?view=list#parts">all the components</a>.</p>
+    </div>
+    <div class="stage"><FoggedSecret client:load label="empty page" lines={["404", "Nothing here", "Not even here", "Really"]} /></div>
+  </section>
+</Base>
+<style>
+  section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:40px;align-items:center;min-height:68vh;padding:40px var(--pad) 72px}
+  h1{font-size:clamp(36px,4.4vw,64px)}
+  p{margin-top:18px;font-size:19px;max-width:30em}
+</style>

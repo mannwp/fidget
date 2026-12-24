@@ -1,0 +1,62 @@
+@import "@fontsource-variable/special-gothic/wdth.css";
+@import "./demo.css";
+
+:root{--ink:#14151a;--paper:#f3f3f2;--night:#0c0d0f;--soft:#5b5f68;--line:#14151a1f;--pad:clamp(18px,3.2vw,48px);--ease:cubic-bezier(.23,1,.32,1);--r-s:6px;--r-m:10px;--r-l:14px;color-scheme:light}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:24px}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:"Special Gothic Variable",system-ui,sans-serif;font-size:17px;line-height:1.5;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p{margin:0}
+h1,h2{font-weight:520;letter-spacing:-.032em;line-height:1.05;text-wrap:balance}
+a{color:inherit}
+::selection{background:var(--ink);color:#fff}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+code,pre{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+/* One slim bar for every code box. Chrome, Edge and Safari draw it from parts, Firefox from the two standard properties.
+   They cannot be mixed: the standard ones switch the parts off. */
+pre{--bar:#14151a8c;--bar-on:#14151ac4}
+pre::-webkit-scrollbar{width:10px;height:10px}
+pre::-webkit-scrollbar-track{margin:6px;background:none}
+pre::-webkit-scrollbar-corner{background:none}
+pre::-webkit-scrollbar-thumb{border:3px solid #0000;border-radius:99px;background:var(--bar) padding-box}
+pre::-webkit-scrollbar-thumb:is(:hover,:active){background-color:var(--bar-on)}
+@supports not selector(::-webkit-scrollbar){pre{scrollbar-width:thin;scrollbar-color:var(--bar) #0000}}
+.skip{position:absolute;left:12px;top:-60px;z-index:100;padding:12px 16px;background:var(--ink);color:#fff}
+.skip:focus{top:12px}
+
+.top{position:relative;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:14px var(--pad);font-weight:520}
+.top a{text-decoration:none;padding:8px 0}
+.top nav{display:flex;gap:clamp(16px,2.4vw,32px)}
+@media (hover:hover){.top a:hover,.foot a:hover,.table a:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}}
+/* The dot of the i is the steel ball from the front page. */
+.mark i{position:relative;margin-left:.035em;font-style:normal}
+.mark i::before{content:"";position:absolute;left:calc(50% + .015em);top:.205em;width:.225em;height:.225em;translate:-50% 0;border-radius:50%;background:radial-gradient(circle at 36% 28%,#fff,#b9bec7 34%,#2a2c33 58%,#8d929c);transition:translate .2s var(--ease)}
+@media (hover:hover){.top .mark:hover{text-decoration:none}.mark:hover i::before{translate:-50% -.14em}}
+.mark{font-size:21px;font-weight:650;letter-spacing:-.03em}
+
+.btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border:0;border-radius:99px;background:var(--ink);color:#fff;font:inherit;font-weight:550;text-decoration:none;cursor:pointer;transition:scale .14s,background .15s}
+.btn:active{scale:.97}
+.btn.quiet{background:#14151a12;color:var(--ink)}
+.btn.light{background:#fff;color:var(--ink)}
+@media (hover:hover){.btn:hover{background:#33353d}.btn.quiet:hover{background:#14151a1f}.btn.light:hover{background:#dfe0e3}}
+
+.copy{appearance:none;position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:0 8px 0 18px;border:0;border-radius:var(--r-l);background:#fff;color:var(--ink);font:inherit;cursor:pointer;text-align:left}
+.copy code{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.copy>.swapper{margin:0 10px;color:var(--soft)}
+.copy[data-done]>.swapper{color:var(--ink)}
+@media (hover:hover){.copy:hover>.swapper{color:var(--ink)}}
+
+.round{appearance:none;flex:none;position:relative;display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:99px;background:color-mix(in srgb,currentColor 8%,transparent);color:inherit;cursor:pointer;transition:background .15s,scale .14s}
+.round:active{scale:.97}
+/* The words are in aria-label already. This is the same thing for the eye. */
+.round::after{content:attr(data-tip);position:absolute;right:0;bottom:calc(100% + 8px);padding:7px 12px;border-radius:var(--r-m);background:#14151a;box-shadow:0 0 0 1px #ffffff1f;color:#fff;font:500 14px/1.3 "Special Gothic Variable",system-ui,sans-serif;white-space:nowrap;pointer-events:none;opacity:0;translate:0 4px;scale:.97;transform-origin:calc(100% - 20px) 100%;transition:opacity .15s,translate .15s var(--ease),scale .15s var(--ease)}
+.round[data-done=yes]::after{content:"Copied"}.round[data-done=no]::after{content:"Couldn't copy"}
+.round:is(:focus-visible,[data-done])::after{opacity:1;translate:0 0;scale:1}
+@media (hover:hover){.round:hover{background:color-mix(in srgb,currentColor 16%,transparent)}.round:hover::after{opacity:1;translate:0 0;scale:1;transition-delay:.25s}}
+
+kbd{display:inline-block;padding:0 7px;border-radius:var(--r-s);background:#fff;box-shadow:inset 0 0 0 1px #14151a1f,0 1.5px 0 #14151a24;color:var(--ink);font:500 14px/22px "Special Gothic Variable",system-ui,sans-serif;white-space:nowrap}
+.sr{position:absolute;clip-path:inset(50%);width:1px;white-space:nowrap}
+
+.stage{position:relative;isolation:isolate;display:grid;place-items:center;overflow:clip}
+.stage>astro-island{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;width:100%}
+/* The showcase runs some parts larger than their default size. */
+.stage .fg-harp{width:820px;height:330px}.stage .fg-chroma{width:600px}.stage .fg-iron{width:640px;height:320px}.stage .fg-frost{width:560px}.stage .fg-prism{width:520px}.stage .fg-lenti{width:560px}.stage .fg-focus{width:600px}

@@ -1,0 +1,17 @@
+---
+import Stage from "@/site/Stage";
+import { catalog } from "@/data/catalog";
+export const getStaticPaths = () => catalog.map((s) => ({ params: { slug: s.slug }, props: s }));
+const { slug } = Astro.params;
+const s = Astro.props;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" /><meta name="viewport" content="width=device-width" /><meta name="robots" content="noindex" />
+    <title>{slug}</title><link rel="icon" href="data:," />
+    <style is:inline set:html={`html,body{margin:0;height:100%}body{display:grid;grid-template-columns:minmax(0,1fr);place-items:center;overflow:hidden;background:${s.bg};color:${s.ink};font-family:"Special Gothic Variable",system-ui,sans-serif}*{box-sizing:border-box}astro-island{display:grid;grid-template-columns:minmax(0,1fr);place-items:center;width:100%;padding:0 16px}`} />
+  </head>
+  <body><Stage slug={slug} client:load /></body>
+</html>
+<script>import "@fontsource-variable/special-gothic/wdth.css"; import "@/styles/demo.css";</script>

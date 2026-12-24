@@ -1,0 +1,161 @@
+---
+import { Code } from "astro:components";
+import Base from "@/layouts/Base.astro";
+import Stage from "@/site/Stage";
+import Icon from "@/site/Icon.astro";
+import CopyMark from "@/site/CopyMark.astro";
+import type { Part } from "@/data/catalog";
+import { licence } from "@/data/details";
+import { addCommand, catalog, demoOf, filesOf, keycaps, nativeOf, promptFor, propsOf, site, sizeOf, typesOf } from "@/data/source";
+
+export const getStaticPaths = () => catalog.map((p) => ({ params: { slug: p.slug }, props: { p } }));
+const { p } = Astro.props as { p: Part };
+// The next ones of the same type, going round, so that every one of them is linked from somewhere.
+const kin = catalog.filter((q) => q.type === p.type);
+const near = [1, 2, 3].slice(0, kin.length - 1).map((n) => kin[(kin.indexOf(p) + n) % kin.length]);
+const props = propsOf(p);
+const types = typesOf(p);
+const native = nativeOf(p);
+const path = `/c/${p.slug}`;
+const title = `${p.name}: animated React ${p.role.toLowerCase()} | Fidget`;
+const schema = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareSourceCode", name: p.name, description: p.seo, url: `${site}${path}`, image: `${site}/og/${p.slug}.png`,
+      programmingLanguage: "TypeScript", runtimePlatform: "React 19", isPartOf: { "@type": "WebSite", name: "Fidget", url: site },
+    },
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Fidget", item: site },
+        { "@type": "ListItem", position: 2, name: p.name, item: `${site}${path}` },
+      ],
+    },
+  ],
+};
+const theme = "github-light-high-contrast";
+---
+<Base title={title} description={p.seo} path={path} image={`/og/${p.slug}.png`} markdown={`${path}.md`} schema={schema}>
+  <div class="stage big" style={`background:${p.bg};color:${p.ink}`}><Stage slug={p.slug} client:load /></div>
+
+  <div class="page">
+    <header>
+      <h1>{p.name}</h1>
+      <p class="line">{p.line}</p>
+      <dl>
+        <div><Icon name="swap" /><dt>Replaces</dt><dd>{p.role}</dd></div>
+        <div><Icon name={p.type.toLowerCase()} /><dt>Type</dt><dd><a href={`/?type=${p.type.toLowerCase()}#parts`}>{p.type}</a></dd></div>
+        <div><Icon name="keys" /><dt>Keyboard</dt><dd set:html={keycaps(p.keys)} /></div>
+        <div><Icon name="size" /><dt>Size</dt><dd>{sizeOf(p.slug)} kB, no dependencies</dd></div>
+        {licence.name && <div><Icon name="page" /><dt>Licence</dt><dd>{licence.url ? <a href={licence.url}>{licence.name}</a> : licence.name}</dd></div>}
+        <div><Icon name="page" /><dt>For agents</dt><dd><a href={`${path}.md`}>This page as markdown</a></dd></div>
+      </dl>
+    </header>
+
+    <div class="body">
+      <section>
+        <h2>Install</h2>
+        <button type="button" class="copy" data-copy={addCommand(p.slug)}><span class="sr">Copy </span><code>{addCommand(p.slug)}</code><CopyMark /></button>
+        <p>Or hand it to your agent:</p>
+        <button type="button" class="copy long" data-copy={promptFor(p)}><span class="sr">Copy </span><code>{promptFor(p)}</code><CopyMark /></button>
+      </section>
+
+      <section>
+        <h2>Example</h2>
+        <div class="file"><button type="button" class="round" data-copy={demoOf(p.slug).trim()} data-tip="Copy example" aria-label="Copy example"><CopyMark /></button><Code code={demoOf(p.slug).trim()} lang="tsx" theme={theme} /></div>
+      </section>
+
+      <section>
+        <h2>When to use it</h2>
+        <p><strong>Good for:</strong> {p.use}</p>
+        <p><strong>Not for:</strong> {p.avoid}</p>
+      </section>
+
+      <section>
+        <h2>Props</h2>
+        <div class="props">
+          {props.map((r) => (
+            <div>
+              <p><code class="name">{r.name}</code>{r.required && <span class="req">required</span>}</p>
+              <p><code>{r.type}</code></p>
+              <p>{r.text}</p>
+            </div>
+          ))}
+        </div>
+        {native && <p>It also takes any other <code>{`<${native}>`}</code> attribute.</p>}
+        {types && <Code code={types} lang="ts" theme={theme} />}
+      </section>
+
+      <section>
+        <h2>Source</h2>
+        <p>Everything it needs. With reduced motion on, changes land without the animation, and nothing runs while it is idle or off screen.</p>
+        {filesOf(p.slug).map(({ path: name, content: code }) => (
+          <details>
+            <summary><Icon name="more" /><code>{name}</code><span>{code.trim().split("\n").length} lines</span></summary>
+            <div class="file"><button type="button" class="round" data-copy={code} data-tip="Copy file" aria-label={`Copy ${name}`}><CopyMark /></button><Code code={code.trim()} lang="tsx" theme={theme} /></div>
+          </details>
+        ))}
+      </section>
+    </div>
+  </div>
+
+  {near.length > 0 && <nav class="near" aria-labelledby="near">
+    <header><h2 id="near">More {p.type.toLowerCase()}</h2><a href={`/?type=${p.type.toLowerCase()}#parts`}>See all {kin.length}</a></header>
+    <div>
+      {near.map((n) => <a href={`/c/${n.slug}`} style={`background:${n.bg};color:${n.ink}`}><img src={`/thumb/${n.slug}.webp`} alt="" width="224" height="140" loading="lazy" /><span><strong>{n.name}</strong><span>{n.role}</span></span></a>)}
+    </div>
+  </nav>}
+</Base>
+
+<style>
+  .big{min-height:min(620px,74vh);border-block:1px solid var(--line);padding:56px var(--pad)}
+  .page{display:grid;grid-template-columns:4fr 8fr;gap:48px clamp(32px,6vw,96px);padding:clamp(40px,5vw,76px) var(--pad) clamp(64px,8vw,120px)}
+  .page>header{position:sticky;top:32px;align-self:start}
+  h1{font-size:clamp(34px,3.6vw,52px)}
+  .line{margin-top:14px;font-size:20px;line-height:1.4}
+  dl{margin:32px 0 0}
+  dl div{display:grid;grid-template-columns:20px 6em 1fr;gap:0 12px;align-items:start;padding:13px 0;border-top:1px solid var(--line)}
+  dl :global(.icon){margin-top:3px;color:var(--soft)}
+  dt{color:var(--soft)}
+  dd{margin:0;font-weight:520}
+  dd a{text-decoration-thickness:1px;text-underline-offset:4px}
+  .body{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:56px}
+  section{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+  .long{padding-block:12px}
+  .long code{white-space:normal;overflow-wrap:anywhere;line-height:1.55}
+  summary code{font-weight:500}
+  section h2{font-size:24px;font-weight:600;letter-spacing:-.02em}
+  .props>div{display:grid;grid-template-columns:minmax(120px,2fr) 4fr 5fr;gap:6px 20px;padding:13px 0;border-top:1px solid var(--line);font-size:16px}
+  .props code{font-size:14px;overflow-wrap:anywhere}
+  .name{font-weight:650}
+  .req{margin-left:8px;color:#a32a12;font-size:14px;font-weight:600}
+  .body :global(pre.astro-code){margin:0;padding:20px 22px;border-radius:var(--r-l);background:#fff!important;font-size:14px;line-height:1.6;max-height:640px;clip-path:inset(0 round var(--r-l));outline-offset:-2px} /* Firefox lets its scrollbar square off the corners */
+  details{border-top:1px solid var(--line);padding:6px 0}
+  summary{display:flex;align-items:center;gap:12px;padding:12px 0;cursor:pointer;list-style:none}
+  summary::-webkit-details-marker{display:none}
+  summary code{min-width:0;font-size:15px;overflow-wrap:anywhere}
+  summary span{flex:none;margin-left:auto;color:var(--soft);font-size:16px;font-variant-numeric:tabular-nums}
+  summary :global(.icon){rotate:-90deg;transition:rotate .2s var(--ease)}
+  details[open] summary :global(.icon){rotate:0deg}
+  .file{position:relative}
+  .file .round{position:absolute;z-index:1;top:8px;right:8px;background:#f3f3f2}
+  .file :global(pre){padding-right:60px!important}
+  details .file{margin-bottom:14px}
+  details .file .round{right:18px} /* beside the scrollbar */
+  .near{border-top:1px solid var(--line)}
+  .near header{display:flex;align-items:baseline;justify-content:space-between;gap:20px;padding:28px var(--pad) 20px}
+  .near h2{font-size:24px;font-weight:600;letter-spacing:-.02em}
+  .near header a{padding:8px 0;font-weight:520;text-decoration-thickness:1px;text-underline-offset:4px}
+  .near>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:1px;border-top:1px solid var(--line);background:#dcdcda}
+  .near>div a{display:flex;align-items:center;gap:clamp(14px,1.6vw,28px);min-width:0;padding:18px var(--pad) 18px clamp(18px,1.6vw,28px);text-decoration:none;overflow:clip}
+  .near img{flex:none;width:clamp(112px,13vw,200px);height:auto;transition:scale .25s var(--ease)}
+  .near a>span{display:grid;gap:4px;min-width:0}
+  .near strong{font-size:clamp(19px,1.6vw,24px);font-weight:560;letter-spacing:-.02em;line-height:1.15}
+  .near a>span>span{opacity:.75}
+  @media (hover:hover){.near a:hover img{scale:1.05}}
+  .near>div a:focus-visible{outline-color:currentColor;outline-offset:-8px}
+  /* On a phone the button would sit on the code, so it gets its own line. */
+  @media (max-width:560px){.file{border-radius:var(--r-l);background:#fff}.file .round{position:relative;inset:auto;margin:8px 8px 0 auto}details .file .round{right:auto}.file :global(pre.astro-code){padding:4px 18px 18px!important}}
+  @media (max-width:860px){.page{grid-template-columns:minmax(0,1fr)}.page>header{position:static}.props>div{grid-template-columns:1fr}.big{min-height:460px;padding:40px 16px}}
+</style>

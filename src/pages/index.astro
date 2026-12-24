@@ -1,0 +1,244 @@
+---
+import Base from "@/layouts/Base.astro";
+import Stage from "@/site/Stage";
+import Filings from "@/site/Filings";
+import Icon from "@/site/Icon.astro";
+import CopyMark from "@/site/CopyMark.astro";
+import Pick from "@/site/Pick.astro";
+import { PAGE, wordsOf } from "@/site/find";
+import { types } from "@/data/catalog";
+import { licence, maker } from "@/data/details";
+import { addCommand, catalog, keycaps, markdownOf, sharedSize, site, sizeOf } from "@/data/source";
+
+const title = "Fidget: animated React components made of real materials";
+const description = "Animated React components that behave like mercury, ferrofluid, frost and wet ink. No dependencies, ready for the shadcn CLI and AI agents.";
+const prompt = `Read ${site}/llms.txt. It lists React components by the UI role they fill. Pick the one that suits this screen best, install it with the command on its page, and wire it to my existing state.`;
+const sample = catalog.find((p) => p.slug === "mercury-switch")!;
+const schema = {
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "WebSite", "@id": `${site}/#site`, name: "Fidget", url: site, description },
+    {
+      "@type": "SoftwareApplication", name: "Fidget", url: site, description, image: `${site}/og/index.png`, applicationCategory: "DeveloperApplication", operatingSystem: "Any", softwareRequirements: "React 19",
+      keywords: "React components, animated React components, animated UI components, shadcn registry",
+      ...(licence.url && { license: licence.url }), ...(maker.name && { author: { "@type": maker.type, name: maker.name, ...(maker.url && { url: maker.url }) } }),
+    },
+    {
+      "@type": "ItemList",
+      name: "Fidget components",
+      numberOfItems: catalog.length,
+      itemListElement: catalog.map((p, i) => ({ "@type": "ListItem", position: i + 1, name: `${p.name} (React ${p.role.toLowerCase()})`, url: `${site}/c/${p.slug}` })),
+    },
+  ],
+};
+---
+<Base markdown="/index.md" title={title} description={description} path="/" image="/og/index.png" schema={schema}>
+  <section class="hero">
+    <Filings client:load />
+    <div class="say">
+      <h1>React components that behave like real materials.</h1>
+      <div>
+        <p>Mercury, frost, ferrofluid, wet ink. Underneath, each one is an ordinary toggle, slider or date picker with proper keyboard support and no dependencies.</p>
+        <div class="do">
+          <button class="btn" type="button" data-copy={prompt}><CopyMark /><span data-said>Copy prompt for your agent</span></button>
+          <a href="#parts">Browse components<Icon name="down" /></a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="parts" aria-label="Components">
+    <form id="finder" class="finder" role="search" autocomplete="off">
+      <label class="seek">
+        <Icon name="search" />
+        <input type="search" name="q" placeholder={`Search ${catalog.length} components`} aria-label="Search components" aria-keyshortcuts="/" enterkeyhint="search" />
+        <span id="count" class="count" role="status"></span>
+        <kbd aria-hidden="true">/</kbd>
+        <button id="wipe" type="button" aria-label="Clear search" hidden><Icon name="clear" /></button>
+      </label>
+      <Pick name="type" legend="Type" options={[{ value: "", label: "All", icon: "all" }, ...types.map((t) => ({ value: t.toLowerCase(), label: t, icon: t.toLowerCase() }))]} />
+      <Pick name="view" legend="View" bare options={[{ value: "", label: "Live view", icon: "live" }, { value: "list", label: "List view", icon: "list" }]} />
+    </form>
+
+    <div id="sheet" class="shelf">
+      {/* Tiles past the first page are here for crawlers, and load nothing until they are shown. */}
+      {catalog.map((p, i) => (
+        <article class="tile" style={`--bg:${p.bg};--fg:${p.ink};--span:${p.span}`} hidden={i >= PAGE} data-span={p.span} data-slug={p.slug} data-type={p.type.toLowerCase()} data-name={wordsOf(p).name} data-also={wordsOf(p).also} data-about={wordsOf(p).about}>
+          <div class="stage"><Stage slug={p.slug} client:visible={{ rootMargin: "300px" }} /></div>
+          <div class="tag">
+            <div>
+              <h2><a href={`/c/${p.slug}`}>{p.name}</a><span>{p.role}</span><Icon name="right" /></h2>
+              <p>{p.line}</p>
+            </div>
+            <button class="round" type="button" data-copy={addCommand(p.slug)} data-tip="Copy install command" aria-label={`Copy install command for ${p.name}`}><CopyMark /></button>
+          </div>
+        </article>
+      ))}
+    </div>
+    <div id="more" class="more" hidden={catalog.length <= PAGE}><button class="btn" type="button"><Icon name="down" /><b>Show more</b></button><span></span></div>
+
+    <div id="list" class="list" hidden>
+      <table class="table">
+        <thead><tr><th colspan="2">Component</th><th class="mid">Replaces</th><th class="wide">Keyboard</th><th class="num mid">Size</th><th><span class="sr">Install</span></th></tr></thead>
+        <tbody>
+          {[...catalog].sort((a, b) => a.name.localeCompare(b.name)).map((p) => (
+            <tr data-slug={p.slug}>
+              <td class="pic"><img src={`/thumb/${p.slug}.webp`} alt="" width="112" height="70" loading="lazy" decoding="async" style={`background:${p.bg}`} /></td>
+              <td class="who"><a href={`/c/${p.slug}`}>{p.name}</a><span>{p.line}</span></td>
+              <td class="mid"><span class="job"><Icon name={p.type.toLowerCase()} />{p.role}</span></td>
+              <td class="wide keys" set:html={keycaps(p.keys)} />
+              <td class="num mid">{sizeOf(p.slug)} kB</td>
+              <td class="get"><button class="round" type="button" data-copy={addCommand(p.slug)} data-tip="Copy install command" aria-label={`Copy install command for ${p.name}`}><CopyMark /></button></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p class="note">Sizes are the source file, gzipped. They share a {sharedSize("fidget")} kB file for springs, and the ones drawn with shaders share another of {sharedSize("fidget-gl")} kB.</p>
+    </div>
+
+    <div id="none" class="none" hidden>
+      <p>Nothing here matches <q></q>.</p>
+      <div class="ways">
+        <button id="hint" class="btn" type="button" data-q="" hidden></button>
+        <button id="all" class="btn" type="reset" form="finder">Show all components</button>
+      </div>
+      <div class="try"><span>Or look for a</span>{["toggle", "slider", "date picker", "progress bar", "loader", "toast"].map((w) => <button type="button" data-q={w}>{w}</button>)}</div>
+    </div>
+  </section>
+
+  <section id="agents" class="agents">
+    <div class="pitch">
+      <h2>Your agent can read all of it</h2>
+      <p>Every component has a markdown twin with its props, an example, and when to leave it alone. The registry works with the shadcn CLI and its MCP server.</p>
+      <button class="btn light" type="button" data-copy={prompt}><CopyMark /><span data-said>Copy prompt for your agent</span></button>
+      <dl>
+        <div><dt><Icon name="list" /><a href="/llms.txt">/llms.txt</a></dt><dd>Which component fits which job</dd></div>
+        <div><dt><Icon name="page" /><a href={`/c/${sample.slug}.md`}>/c/{sample.slug}.md</a></dt><dd>One component, everything an agent needs</dd></div>
+        <div><dt><Icon name="size" /><a href="/r/registry.json">/r/registry.json</a></dt><dd>Source code, installable by name</dd></div>
+      </dl>
+    </div>
+    <figure>
+      <figcaption><Icon name="page" />/c/{sample.slug}.md<button class="round" type="button" data-copy={markdownOf(sample)} data-tip="Copy this page" aria-label={`Copy ${sample.name} as markdown`}><CopyMark /></button></figcaption>
+      <pre tabindex="0"><code>{markdownOf(sample)}</code></pre>
+    </figure>
+  </section>
+</Base>
+
+<script>
+  import "@/site/finder";
+  import "@/site/first-look";
+</script>
+
+<style>
+  .hero{padding-bottom:clamp(40px,5vw,76px)}
+  .hero :global(.filings){position:relative;height:clamp(230px,min(40vw,58svh),680px);overflow:clip;user-select:none;-webkit-user-select:none;touch-action:pan-y}
+  .hero :global(.filings canvas){position:absolute;inset:0;width:100%;height:100%}
+  .hero :global(.filings .steel){inset:0 auto auto 0;pointer-events:none;will-change:transform}
+  .say{display:grid;grid-template-columns:7fr 5fr;gap:24px clamp(28px,5vw,80px);align-items:end;padding:clamp(20px,2vw,32px) var(--pad) 0}
+  .say h1{font-size:clamp(34px,4.3vw,66px);max-width:13em}
+  .say p{font-size:clamp(17px,1.3vw,20px);max-width:34em;text-wrap:pretty}
+  .do{display:flex;flex-wrap:wrap;align-items:center;gap:14px 24px;margin-top:22px}
+  .do .btn{min-width:276px;padding-left:18px}
+  .do a{display:inline-flex;align-items:center;gap:7px;font-weight:520;text-decoration-thickness:1px;text-underline-offset:5px;padding:8px 0}
+
+  /* One sheet of paper with the parts laid out on it. Lines come from the gaps. */
+  .shelf{display:flex;flex-wrap:wrap;gap:1px;padding-block:1px;background:#dcdcda}
+  .tile{flex:var(--span) 1 calc(100%*var(--span)/12 - 1px);display:flex;flex-direction:column;min-width:0;height:600px;background:var(--bg);color:var(--fg);overflow:clip}
+  .tile .stage{flex:1;min-height:0;padding:28px clamp(16px,2.4vw,36px) 0;isolation:auto}
+  .tile{position:relative;isolation:isolate}
+  .tile .stage{position:static}
+  .tag{position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:20px;padding:0 var(--pad) 26px clamp(18px,2vw,28px);padding-right:clamp(18px,2vw,28px)}
+  .tag h2{font-size:17px;font-weight:620;letter-spacing:-.01em;line-height:1.4}
+  .tag h2 a{text-decoration:none;white-space:nowrap}
+  /* The whole caption opens the page. */
+  .tag h2 a::after{content:"";position:absolute;z-index:1;inset:-12px 0 0}
+  .tag .round{z-index:2}
+  .tag h2 span{display:inline-block;margin-left:10px;font-weight:430;opacity:.68}
+  .tag p{max-width:34em;font-size:16px;line-height:1.4;text-wrap:pretty;opacity:.82}
+  .tag h2 :global(.icon){display:inline-block;width:16px;height:16px;margin-left:5px;vertical-align:-2px;stroke-width:1.8;opacity:0;translate:-6px 0;transition:opacity .16s,translate .2s var(--ease)}
+  .tag h2 a:focus-visible~:global(.icon){opacity:1;translate:0 0}
+  @media (hover:hover){.tile:hover .tag h2 :global(.icon){opacity:.7;translate:0 0}.tag h2 a:hover~:global(.icon){opacity:1;translate:3px 0}.tag h2 a:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}}
+  .tile :focus-visible{outline-color:currentColor}
+  .tag{transition:color .8s}
+  .tile:has(:global(.demo-sky[data-dark])) .tag{color:#fff}
+
+  [hidden]{display:none!important}
+  /* Room for the sticky bar, so nothing you jump or tab to ends up under it. */
+  :global(html){scroll-padding-top:116px}
+  #parts,#agents{scroll-margin-top:-116px}
+
+.finder{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:6px clamp(12px,2vw,28px);padding:10px var(--pad);background:var(--paper);border-top:1px solid var(--line)}
+  .seek{position:relative;flex:1 1 200px;display:flex;align-items:center;gap:12px;min-width:0;height:44px;cursor:text}
+  .seek::after{content:"";position:absolute;inset:auto 0 0;height:1.5px;background:var(--ink);scale:0 1;transform-origin:0 50%;transition:scale .15s var(--ease)}
+  .seek:focus-within::after{scale:1 1}
+  .seek input{appearance:none;flex:1;min-width:0;height:44px;padding:0;border:0;outline:0;background:none;color:inherit;font:inherit;font-size:18px;caret-color:#d8341c}
+  .seek input::-webkit-search-cancel-button{display:none}
+  .seek input::placeholder{color:var(--soft);opacity:1}
+  .seek kbd{min-width:26px;text-align:center}
+  .seek:focus-within kbd,.count:not(:empty)~kbd{display:none}
+  .seek button{appearance:none;flex:none;display:grid;place-items:center;width:32px;height:32px;margin-left:-4px;padding:0;border:0;border-radius:99px;background:#14151a12;color:inherit;cursor:pointer}
+  .seek button :global(.icon){width:15px;height:15px;stroke-width:2}
+  .count{flex:none;color:var(--soft);font-size:16px;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .more{display:flex;flex-direction:column;align-items:center;gap:10px;padding:44px var(--pad);border-top:1px solid #dcdcda;color:var(--soft)}
+  .list{padding:20px var(--pad) clamp(56px,6vw,96px);border-top:1px solid var(--line)}
+  .none q{overflow-wrap:anywhere}
+  .none{display:grid;justify-items:center;align-content:center;gap:20px;min-height:min(60svh,480px);padding:40px var(--pad);border-top:1px solid var(--line);text-align:center;font-size:clamp(24px,2.6vw,36px);font-weight:520;letter-spacing:-.025em;line-height:1.2}
+  .none .btn{font-size:17px;letter-spacing:0}
+  .ways,.try{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px}
+  .try{gap:2px;margin-top:8px;font-size:17px;font-weight:450;letter-spacing:0;color:var(--soft)}
+  .try span{margin-right:6px}
+  .try button{appearance:none;min-height:40px;padding:0 10px;border:0;border-radius:99px;background:none;color:var(--ink);font:inherit;font-weight:530;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;cursor:pointer}
+  @media (hover:hover){.try button:hover{background:#14151a12}}
+
+  .agents{display:grid;grid-template-columns:5fr 7fr;gap:40px clamp(32px,6vw,96px);padding:clamp(72px,9vw,144px) var(--pad);background:var(--night);color:#fff}
+  .agents h2{font-size:clamp(32px,3.9vw,58px)}
+  .pitch>p{margin-top:20px;font-size:19px;max-width:30em;color:#d3d5da}
+  .agents .btn{min-width:276px;margin-top:28px;padding-left:18px}
+  .agents dl{margin:36px 0 0}
+  .agents dl div{padding:14px 0;border-top:1px solid #ffffff26}
+  .agents dt{display:flex;align-items:center;gap:12px}
+  .agents dt :global(.icon){color:#b4b7bf}
+  .agents dt a{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:16px;text-decoration-thickness:1px;text-underline-offset:5px}
+  .agents dd{margin:2px 0 0 32px;color:#b4b7bf}
+  .agents figure{margin:0;min-width:0}
+  .agents figure{border-radius:var(--r-l);background:#17181c;box-shadow:inset 0 0 0 1px #ffffff14,inset 0 1px 0 #ffffff1f}
+  .agents figcaption{display:flex;align-items:center;gap:10px;padding:10px 10px 10px 20px;border-bottom:1px solid #ffffff14;color:#d3d5da;font:15px ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+  .agents figcaption .round{margin-left:auto;color:#fff}
+  .agents pre{--bar:#ffffff73;--bar-on:#ffffffa6;margin:0;height:540px;overflow:auto;padding:22px 24px 48px;border-radius:0 0 var(--r-l) var(--r-l);mask:linear-gradient(#000 calc(100% - 64px),#0000),linear-gradient(#000,#000) 100% 0/10px 100% no-repeat;color:#e4e5e9;font-size:13.5px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+  .agents :focus-visible{outline-color:#fff}
+
+  .table{width:100%;border-collapse:collapse;text-align:left}
+  .table th{padding:14px 20px 10px 0;font-size:16px;font-weight:450;color:var(--soft)}
+  .table td{padding:10px 24px 10px 0;border-top:1px solid var(--line)}
+  .table tr{position:relative}
+  .table .pic{width:132px;padding-right:20px}
+  .table img{display:block;width:112px;height:70px;object-fit:cover;border-radius:var(--r-m);box-shadow:inset 0 0 0 1px #14151a14;outline:1px solid #14151a14;outline-offset:-1px;transition:scale .2s var(--ease)}
+  .who a{font-size:18px;font-weight:600;letter-spacing:-.01em;text-decoration:none}
+  .who a::after{content:"";position:absolute;inset:0}
+  .who span{display:block;color:var(--soft);font-size:16px;line-height:1.4;text-wrap:pretty}
+  .job{display:flex;align-items:center;gap:9px;white-space:nowrap}
+  .job :global(.icon){color:var(--soft)}
+  .keys{font-size:16px;line-height:1.6;color:var(--soft);max-width:24em}
+  .table .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .table .get{width:40px;padding-right:0}
+  .get .round{position:relative;z-index:1}
+  @media (hover:hover){.table tbody tr:hover{background:linear-gradient(90deg,#fff0,#fff 12%,#fff 88%,#fff0)}.table tr:hover img{scale:1.05}}
+  .note{margin-top:18px;color:var(--soft);font-size:16px}
+
+  @media (max-width:1240px){
+    .tile{flex:1 1 calc(50% - 1px)}
+    .finder{flex-wrap:wrap}
+    .finder :global(.pick:has([name=type])){order:1;flex:1 0 100%;overflow-x:auto;scrollbar-width:none;margin-inline:calc(var(--pad)*-1);padding-inline:var(--pad)}
+    .table .wide{display:none}
+  }
+  @media (max-width:760px){
+    .say,.agents{grid-template-columns:minmax(0,1fr)}
+    .tile{flex-basis:100%;height:520px}
+    .seek kbd,.table .mid{display:none}
+    .count{position:absolute;clip-path:inset(50%)}
+    .table .pic{width:94px;padding-right:14px}
+    .table img{width:80px;height:50px}
+    .table td{padding-right:12px}
+    .agents pre{height:400px}
+  }
+</style>
