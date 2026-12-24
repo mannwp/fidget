@@ -37,7 +37,9 @@ const schema = {
 const theme = "github-light-high-contrast";
 ---
 <Base title={title} description={p.seo} path={path} image={`/og/${p.slug}.png`} markdown={`${path}.md`} schema={schema}>
-  <div class="stage big" style={`--bg:${p.bg};--fg:${p.ink}`}><Stage slug={p.slug} client:load /></div>
+  {/* The first frame waits for the stage, or on a slow computer a part would have nowhere to move to. */}
+  <link slot="head" rel="expect" href="#stage" blocking="render" />
+  <div id="stage" class="stage big" style={`--bg:${p.bg};--fg:${p.ink}`}><Stage slug={p.slug} client:load /></div>
 
   <div class="page">
     <header>

@@ -63,3 +63,12 @@ kbd{display:inline-block;padding:0 7px;border-radius:var(--r-s);background:#fff;
 .stage>astro-island{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;width:100%}
 /* The showcase runs some parts larger than their default size. */
 .stage .fg-harp{width:820px;height:330px}.stage .fg-chroma{width:600px}.stage .fg-iron{width:640px;height:320px}.stage .fg-frost{width:560px}.stage .fg-prism{width:520px}.stage .fg-lenti{width:560px}.stage .fg-focus{width:600px}
+
+/* From a tile or a row to the page of a part, and back. Base.astro names what moves. */
+@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}
+::view-transition{pointer-events:none}
+::view-transition-group(*){animation-duration:var(--move,.42s);animation-timing-function:cubic-bezier(.32,.72,0,1)}
+::view-transition-old(root),::view-transition-new(root),::view-transition-old(words),::view-transition-new(words){animation-duration:.2s}
+::view-transition-old(sheet),::view-transition-new(sheet){height:100%;object-fit:cover;animation-duration:.28s}
+/* The part keeps its size on the way. It swaps late, when the one on the new page has had time to draw. */
+::view-transition-old(part),::view-transition-new(part){height:100%;object-fit:none;overflow:visible;animation-duration:.16s;animation-delay:calc(var(--move,.42s) - .18s)}

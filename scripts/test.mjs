@@ -380,6 +380,57 @@ jobs.push(["code boxes have the slim scrollbar", async () => {
     await shown.close();
   }
 }]);
+jobs.push(["a part moves to its page and back", async () => {
+  // Playwright switches off the cache that the back button uses, and the way back needs it.
+  const kept = await chromium.launch({ channel: "chrome", ignoreDefaultArgs: ["--disable-back-forward-cache"] });
+  try {
+    for (const [path, row, names, reducedMotion, older] of [["/", ".tile", ["part", "sheet"], "no-preference"], ["/?view=list", "tr", ["sheet"], "no-preference"], ["/", ".tile", [], "reduce"], ["/", ".tile", [], "no-preference", true]]) {
+      const context = await kept.newContext({ viewport: { width: 1200, height: 800 }, reducedMotion });
+      const p = await context.newPage();
+      const errors = [], moves = [];
+      p.on("pageerror", (e) => errors.push(e.message));
+      await p.exposeFunction("moved", (list) => moves.push(list));
+      // Safari before 26.2 has no Navigation API.
+      if (older) await p.addInitScript(() => delete globalThis.navigation);
+      await p.addInitScript(() => addEventListener("pagereveal", async (e) => {
+        await e.viewTransition?.ready.catch(() => {});
+        globalThis.moved([...new Set(document.getAnimations().map((a) => a.effect.pseudoElement?.match(/^::view-transition-group\((?!root)(.+)\)/)?.[1]).filter(Boolean))].sort());
+      }));
+      const arrives = async (list, why) => {
+        await eventually(async () => assert.equal(moves.length, 1, why));
+        assert.deepEqual(moves.pop(), list, why);
+        await eventually(async () => assert.equal(await p.locator("[style*=view-transition-name]").count(), 0, "names are taken off again"));
+      };
+      await p.goto(base + path);
+      await arrives([], "nothing moves on a first visit");
+      const link = p.locator(`${row}[data-slug=prism-slider] a`).first();
+      await link.scrollIntoViewIfNeeded();
+      const from = await p.evaluate(() => scrollY);
+      await link.click();
+      await arrives(names, `${path} to the part, ${reducedMotion}`);
+      assert.equal(await p.evaluate(() => typeof navigation), older ? "undefined" : "object");
+      // Keys that open nothing do not count.
+      for (const k of ["Enter", "Meta+c"]) await p.locator(".big input").press(k);
+      await p.goBack({ waitUntil: "commit" });
+      await arrives(names, `back to ${path}, ${reducedMotion}`);
+      assert.equal(await p.evaluate(() => scrollY), from, "back where you were");
+      await link.press("Enter");
+      await arrives([], "a key opens the page at once");
+      await p.goBack({ waitUntil: "commit" });
+      await arrives(names, `back again to ${path}, ${reducedMotion}`);
+      await link.click();
+      await arrives(names, `${path} to the part again, ${reducedMotion}`);
+      for (const next of [".near a", ".foot a[href='/about']"]) {
+        await p.locator(next).first().click();
+        await arrives([], "other pages open as usual");
+      }
+      assert.deepEqual(errors, []);
+      await context.close();
+    }
+  } finally {
+    await kept.close();
+  }
+}]);
 jobs.push(["markdown for agents at the same address", async () => {
   for (const [accept, yes] of [["text/markdown", true], ["text/markdown, text/html, */*", true], ["text/html;q=0.8, text/markdown;q=0.5", false], ["text/markdown;q=0", false], ["text/html,application/xhtml+xml,*/*;q=0.8", false], ["*/*", false], [null, false]])
     assert.equal(wantsMarkdown(accept), yes, String(accept));

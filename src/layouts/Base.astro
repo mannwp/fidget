@@ -35,6 +35,57 @@ const url = `${site}${path}`;
     <meta property="og:locale" content="en_GB" />
     <meta name="twitter:card" content="summary_large_image" />
     <script type="application/ld+json" is:inline set:html={JSON.stringify(schema)} />
+    <script is:inline>
+      // Opening a component from the front page moves it to its own page, and going back returns it. The browser does the moving.
+      // Both pages only say which elements are the same one. In the head, because the first frame of a page is too late.
+      (() => {
+        const slugOf = (url) => new URL(url).pathname.match(/^\/c\/([\w-]+)$/)?.[1];
+        const isHome = (url) => new URL(url).pathname === "/";
+        const seen = (el) => {
+          const r = el?.getBoundingClientRect();
+          return !!r?.width && r.bottom > 0 && r.top < innerHeight;
+        };
+        // Enter on a link and the back and forward keys are for people in a hurry, so only a pointer gets the move.
+        let keys = false;
+        addEventListener("keydown", (e) => (keys = e.key === "Enter" ? !!e.target.closest?.("a") : (e.altKey || e.metaKey) && /^(ArrowLeft|ArrowRight|\[|\])$/.test(e.key)), true);
+        addEventListener("pointerdown", () => (keys = false), true);
+        let named = [];
+        const clear = () => {
+          for (const el of named) el.style.viewTransitionName = "";
+          named = [];
+        };
+        const skip = (move) => {
+          move?.ready.catch(() => {}); // A skipped move counts as an error unless somebody listens.
+          move?.skipTransition();
+        };
+        const pair = (move, other) => {
+          clear(); // A page kept for the back button still has its old names.
+          if (!move) return;
+          const here = location.href;
+          const home = isHome(here) ? here : other && isHome(other) ? other : "";
+          const slug = slugOf(here) ?? (other && slugOf(other));
+          const list = home.includes("view=list");
+          const sheet = home && slug ? document.querySelector(home !== here ? ".stage.big" : list ? `tr[data-slug=${slug}] img` : `.tile[data-slug=${slug}]`) : null;
+          if (!seen(sheet)) return skip(move);
+          // A thumbnail already has the part in it, so there only the sheet moves. The sky of the eclipse belongs to the sheet.
+          const part = !list && sheet.querySelector("astro-island > :not(style,script,link,template,.demo-sky),.demo-sky > :not(style)");
+          for (const [el, name] of [[sheet, "sheet"], [part, "part"], [sheet.querySelector(".tag"), "words"]])
+            if (el) {
+              el.style.viewTransitionName = name;
+              named.push(el);
+            }
+          move.finished.finally(clear);
+        };
+        addEventListener("pageswap", (e) => {
+          if (keys) skip(e.viewTransition);
+          else pair(e.viewTransition, e.activation?.entry.url);
+          keys = false; // The back button can bring this page back as it was.
+        });
+        // Safari had moves between pages before it could say where you came from. There, pages open as usual.
+        addEventListener("pagereveal", (e) => pair(e.viewTransition, globalThis.navigation?.activation?.from?.url));
+      })();
+    </script>
+    <slot name="head" />
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>

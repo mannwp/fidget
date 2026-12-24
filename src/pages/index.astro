@@ -164,7 +164,7 @@ const schema = {
 
   [hidden]{display:none!important}
   /* Room for the sticky bar, so nothing you jump or tab to ends up under it. */
-  :global(html){scroll-padding-top:116px}
+  :global(html){scroll-padding-top:116px;--move:.3s} /* Coming back is quicker than going. */
   #parts,#agents{scroll-margin-top:-116px}
 
 .finder{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:6px clamp(12px,2vw,28px);padding:10px var(--pad);background:var(--paper);border-top:1px solid var(--line)}
