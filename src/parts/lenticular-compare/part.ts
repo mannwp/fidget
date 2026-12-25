@@ -1,7 +1,7 @@
 import { INK, PAPER, type Entry } from "../../data/part.ts";
 
 export default {
-  added: "2026-12-24T12:01",
+  added: "2026-12-24T12:01", place: 11,
   name: "Lenticular Compare", role: "Before and after", type: "Content", span: 7, bg: PAPER, ink: INK,
   also: "image comparison slider photo",
   line: "Two pictures in one ribbed print. Drag to tilt it and the first turns into the second.",

@@ -92,7 +92,10 @@ export function LetterpressField({ label, value, defaultValue = "", onChange, in
           <feComposite in2="SourceAlpha" operator="out" result="edge" />
           <feFlood floodColor="#fff" />
           <feComposite in2="edge" operator="in" result="lip" />
-          <feMerge><feMergeNode in="lip" /><feMergeNode in="SourceGraphic" /><feMergeNode in="shadow" /></feMerge>
+          {/* Nothing to see. Firefox works out simple filters again in every frame in which the light moves, but keeps the picture of one with this step in it. */}
+          <feFlood floodOpacity="0" />
+          <feMorphology radius="1" result="none" />
+          <feMerge><feMergeNode in="none" /><feMergeNode in="lip" /><feMergeNode in="SourceGraphic" /><feMergeNode in="shadow" /></feMerge>
         </filter>
       </svg>
       <label htmlFor={rest.id ?? id}>{label}</label>

@@ -11,7 +11,8 @@ export const check = async (p) => {
   assert.match(await p.innerText(".fg-galton output"), /^2,334/);
 };
 
-export const pose = async (p) => { await p.reload(); await p.waitForTimeout(2300); };
+// The balls start to fall when the page opens, so this only waits for the middle of it.
+export const pose = (p) => p.waitForTimeout(2050);
 
 export const scene = async (p, s) => {
   await p.reload(); await s(500); await s(500); await s(700); await s(1200); await s(1500);

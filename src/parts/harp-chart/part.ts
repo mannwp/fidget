@@ -1,7 +1,7 @@
 import { INK, PAPER, type Entry } from "../../data/part.ts";
 
 export default {
-  added: "2026-12-24T12:02",
+  added: "2026-12-24T12:02", place: 3,
   name: "Harp Chart", role: "Area chart", type: "Content", span: 8, bg: PAPER, ink: INK,
   also: "graph line chart sparkline analytics data",
   line: "An area chart strung like a harp. Run across it and the values ring.",

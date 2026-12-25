@@ -1,7 +1,7 @@
 import { INK, PAPER, type Entry } from "../../data/part.ts";
 
 export default {
-  added: "2026-12-25T10:12",
+  added: "2026-12-25T10:12", place: -1,
   name: "Magnet List", role: "Sortable list", type: "Inputs", span: 5, bg: PAPER, ink: INK,
   also: "drag and drop reorder rearrange order priority rank dnd",
   line: "Every strip is a magnet and they repel. Bring one near and the others back away before it touches.",

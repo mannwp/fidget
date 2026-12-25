@@ -1,7 +1,7 @@
 import { INK, PAPER, type Entry } from "../../data/part.ts";
 
 export default {
-  added: "2026-12-24T12:09",
+  added: "2026-12-24T12:09", place: 5,
   name: "Eclipse Toggle", role: "Theme toggle", type: "Inputs", span: 6, bg: PAPER, ink: INK,
   also: "dark mode light switch",
   line: "Dark mode by total eclipse, with the last bead of light and then the corona.",

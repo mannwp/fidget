@@ -1,7 +1,7 @@
 import { INK, PAPER, type Entry } from "../../data/part.ts";
 
 export default {
-  added: "2026-12-25T10:15",
+  added: "2026-12-25T10:15", place: -3,
   name: "Spirit Level", role: "Gauge", type: "Feedback", span: 5, bg: PAPER, ink: INK,
   also: "meter balance goal budget kpi deviation target stat",
   line: "On target, the bubble rests between the lines. Too much or too little and it drifts off.",

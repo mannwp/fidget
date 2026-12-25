@@ -2,7 +2,7 @@ import { INK, PAPER, type Entry } from "../../data/part.ts";
 
 export default {
   added: "2026-12-25T13:26",
-  name: "Knit Heatmap", role: "Activity heatmap", type: "Content", span: 7, bg: PAPER, ink: INK,
+  name: "Knit Heatmap", role: "Activity heatmap", type: "Content", span: 8, bg: PAPER, ink: INK,
   also: "contribution graph calendar github streak habit tracker data",
   line: "Every day is four stitches. Touch the wool and it gives, with the day you are on in the middle.",
   seo: "A React activity heatmap knitted from wool. Every day is four stitches in a deeper colour the busier it was, and the cloth gives where you point at it.",

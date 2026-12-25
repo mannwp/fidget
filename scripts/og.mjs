@@ -13,8 +13,6 @@ const total = queue.length;
 await Promise.all(Array.from({ length: 5 }, async () => {
   const page = await browser.newPage({ viewport: { width: 600, height: 315 }, deviceScaleFactor: 2, permissions: ["clipboard-write"] });
   page.setDefaultTimeout(4000);
-  // Without a graphics card, moving parts are drawn with less detail. A share image has time for all of it.
-  await page.addInitScript(() => { WebGL2RenderingContext.prototype.getExtension = () => null; });
   for (let part; (part = queue.shift()); ) {
     const { slug, name, role } = part;
     await page.goto(`${base}/stage/${slug}`, { waitUntil: "load" });
@@ -23,6 +21,22 @@ await Promise.all(Array.from({ length: 5 }, async () => {
     await page.waitForFunction(() => !document.querySelector("astro-island[ssr]"));
     await page.waitForTimeout(250);
     await drives[slug].pose?.(page);
+    // The dev server reloads a page whose files have just changed, and the caption goes with it. Take that one again.
+    if (!(await page.locator(".og").count())) {
+      if (part.again) throw new Error(`${slug}: its pose loads the page again, which takes the caption away`);
+      queue.unshift({ ...part, again: true });
+      continue;
+    }
+    // A slow machine draws moving parts with less detail, and the last frame again in full. So stop the part here and wait for that.
+    await page.evaluate(async () => {
+      const last = new Promise((done) => requestAnimationFrame(done));
+      window.requestAnimationFrame = () => 0;
+      for (const a of document.getAnimations()) a.pause();
+      await last;
+      // The demo's own timers too, or its words run ahead of the picture.
+      window.setTimeout = () => 0;
+    });
+    await page.waitForTimeout(700);
     await page.screenshot({ path: `public/og/${slug}.png` });
     // A close crop of the same moment, for lists and links.
     await page.addStyleTag({ content: ".og{display:none}[class^=demo]>:not([class^=fg-]){visibility:hidden}" });

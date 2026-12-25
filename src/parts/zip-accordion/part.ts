@@ -1,7 +1,7 @@
 import { INK, PAPER, type Entry } from "../../data/part.ts";
 
 export default {
-  added: "2026-12-24T19:20",
+  added: "2026-12-24T19:20", place: 12,
   name: "Zip Accordion", role: "Accordion", type: "Content", span: 12, bg: PAPER, ink: INK,
   also: "faq questions collapse expand disclosure details show more",
   line: "The line under each question is a zip. Open one and the teeth let go.",
