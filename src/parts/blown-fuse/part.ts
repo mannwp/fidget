@@ -1,7 +1,7 @@
 import { type Entry } from "../../data/part.ts";
 
 export default {
-  added: "2026-12-24T19:10",
+  added: "2026-12-24T19:10", place: 10,
   name: "Blown Fuse", role: "Error message", type: "Feedback", span: 7, bg: "#17181c", ink: "#f2f1ee",
   also: "error state retry try again failed offline alert problem",
   line: "The wire has burnt through. Try again and it glows until it holds, or blows.",

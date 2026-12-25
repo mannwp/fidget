@@ -16,21 +16,35 @@ function apply() {
   const hits = find(q, type);
   const list = view === "list";
   const open = new Set(hits.slice(0, room).map((p) => p.el));
-  const fresh = tiles.filter((t) => t.hidden && open.has(t));
-  for (const t of tiles) {
-    t.hidden = !open.has(t);
-    // Exactly three share one row. Other counts fill their rows by themselves.
-    t.style.setProperty("--span", hits.length === 3 ? "4" : t.dataset.span!);
-  }
+  const shut = tiles.filter((t) => t.hidden);
+  for (const t of tiles) t.hidden = !open.has(t);
   const slugs = new Set(hits.map((p) => p.slug));
   for (const r of rows) r.hidden = !slugs.has(r.dataset.slug!);
   $("sheet").hidden = list || !hits.length;
   $("list").hidden = !list || !hits.length;
   $("none").hidden = !!hits.length;
+  // Go on to the end of the last row, or its tiles would shrink when the next ones join them. A pair counts as one.
+  while (!list && open.size < hits.length) {
+    const cell = hits[open.size].el.parentElement!;
+    const more = hits.slice(open.size).map((p) => p.el).filter((el) => el.parentElement === cell);
+    for (const t of more) t.hidden = false;
+    const joins = cell.offsetTop === hits[open.size - 1].el.parentElement!.offsetTop;
+    for (const t of more) joins ? open.add(t) : (t.hidden = true);
+    if (!joins) break;
+  }
   const left = hits.length - open.size;
   $("more").hidden = list || left <= 0;
   $("more").querySelector("b")!.textContent = `Show ${Math.min(PAGE, left)} more`;
   $("more").querySelector("span")!.textContent = `${open.size} of ${hits.length}`;
+  // The row that comes next shows through behind the button. Copies of the cells, so they are as wide as the real ones will be.
+  const next = list ? [] : hits.slice(open.size).filter((p, i, all) => p.el.parentElement !== all[i - 1]?.el.parentElement).slice(0, 5);
+  $("more").querySelector(".peek")!.replaceChildren(...next.map(({ el, slug }) => {
+    const cell = el.parentElement!.cloneNode() as HTMLElement;
+    const pic = Object.assign(new Image(), { loading: "lazy", alt: "", src: `/thumb/${slug}.webp` });
+    cell.style.background = el.style.getPropertyValue("--bg");
+    cell.append(pic);
+    return cell;
+  }));
   const said = q || type ? `${hits.length} of ${tiles.length}` : "";
   if ($("count").textContent !== said) $("count").textContent = said;
 
@@ -52,7 +66,7 @@ function apply() {
   const chip = form.querySelector<HTMLElement>("[name=type]:checked")!.parentElement!;
   chip.closest("fieldset")!.scrollLeft = chip.offsetLeft - (innerWidth - chip.offsetWidth) / 2;
   history.replaceState({ ...history.state, room }, "", `${location.pathname}${to.size ? `?${to}` : ""}${location.hash}`);
-  return list ? [] : fresh;
+  return list ? [] : shut.filter((t) => open.has(t));
 }
 
 // Typing and arrow keys should feel instant, so only a pointer gets the fade.
@@ -100,9 +114,9 @@ $("none").addEventListener("click", (e) => {
   search.dispatchEvent(new Event("input", { bubbles: true }));
 });
 form.addEventListener("reset", () => setTimeout(() => (apply(), search.focus())));
-$("more").querySelector("button")!.addEventListener("click", () => {
+$("more").addEventListener("click", () => {
   const next = tiles.filter((t) => !t.hidden).length;
-  room += PAGE;
+  room = next + PAGE;
   arrive(apply());
   // Carry on from the first new one, for people on a keyboard.
   tiles.filter((t) => !t.hidden)[next]?.querySelector("a")?.focus({ preventScroll: true });

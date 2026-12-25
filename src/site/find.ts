@@ -1,6 +1,6 @@
 import type { Part } from "../data/catalog";
 
-/** Tiles shown before "Show more", and how many each press adds. */
+/** Tiles shown before "Show more", and how many each press adds. A few more when the last row has room for them. */
 export const PAGE = 24;
 
 /** What a search looks through: names first, everything else second. Spelling is only corrected to words from the first two. */

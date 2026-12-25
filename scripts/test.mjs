@@ -428,7 +428,7 @@ for (const width of [360, 820, 1440])
   jobs.push([`home at ${width}px`, async () => {
     const { page, errors, close } = await open("/", { viewport: { width, height: 900 } });
     // Every tile, however many pages of them there are.
-    for (let left = Math.ceil(slugs.length / PAGE) - 1; left > 0; left--) await page.locator("#more button").press("Enter");
+    while (await page.isVisible("#more")) await page.locator("#more button").press("Enter");
     assert.equal((await shown(page)).length, slugs.length);
     const height = await page.evaluate(() => document.documentElement.scrollHeight);
     for (let y = 0; y < height; y += 500) {
@@ -438,6 +438,11 @@ for (const width of [360, 820, 1440])
     await eventually(async () => assert.equal(await page.locator("astro-island[ssr]").count(), 0));
     assert.ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= width, "scrolls sideways");
     await page.waitForTimeout(1500);
+    const over = await page.evaluate(() => [...document.querySelectorAll(".tile")].filter((t) => {
+      const end = [...t.querySelectorAll("astro-island > *")].filter((el) => el.checkVisibility() && !el.matches("dialog")).map((el) => el.getBoundingClientRect().bottom);
+      return Math.max(...end) > t.querySelector(".tag").getBoundingClientRect().top;
+    }).map((t) => t.dataset.slug));
+    assert.deepEqual(over, [], "too tall for a tile, so they cover their own caption");
     assert.deepEqual(errors, []);
     await close();
   }]);
@@ -634,15 +639,19 @@ jobs.push(["markdown for agents at the same address", async () => {
 }]);
 
 const shown = (p) => p.evaluate(() => [...document.querySelectorAll(".tile:not([hidden])")].map((t) => t.dataset.slug));
+/** So many pages of tiles are on show, and at most a row more each, which fills the last one. */
+const fills = (list, pages = 1) => assert.ok(list.length >= PAGE * pages && list.length <= (PAGE + 6) * pages, `${list.length} tiles`);
+const halves = (p) => p.evaluate(() => [...document.querySelectorAll(".cell")].filter((c) => c.querySelectorAll(".tile[hidden]").length === 1 && c.children.length === 2).length);
 jobs.push(["finder", async () => {
   const { page: p, errors, close } = await open("/", { viewport: { width: 1440, height: 900 } });
-  assert.equal((await shown(p)).length, Math.min(PAGE, slugs.length));
+  fills(await shown(p));
   await p.keyboard.press("/");
   await p.keyboard.type("dark mode");
   assert.deepEqual(await shown(p), ["eclipse-toggle"]);
   await p.click("#wipe");
-  await eventually(async () => assert.equal((await shown(p)).length, Math.min(PAGE, slugs.length)));
+  await eventually(async () => fills(await shown(p)));
   assert.ok(await p.evaluate(() => document.activeElement.name === "q"), "clearing keeps you in the search");
+  assert.equal(await halves(p), 0, "a page never ends in the middle of a pair");
   // The marker ends up exactly on the chosen type.
   await p.locator("[name=type][value='']").focus();
   await p.keyboard.press("ArrowRight");
@@ -662,7 +671,7 @@ jobs.push(["finder", async () => {
   await p.keyboard.type("zzz");
   assert.deepEqual(await shown(p), []);
   await p.click("text=Show all components");
-  await eventually(async () => assert.equal((await shown(p)).length, Math.min(PAGE, slugs.length)));
+  await eventually(async () => fills(await shown(p)));
   await p.check("[name=type][value=inputs]");
   await p.check("[name=view][value=list]");
   const address = p.url();
@@ -683,9 +692,9 @@ jobs.push(["caption opens the page on a phone", async () => {
   await p.waitForURL(`**/c/${slugs[0]}`);
   await close();
 }]);
-jobs.push(["finder with 200 components", async () => {
+const crowd = async (width) => {
   // The same page with the sheet repeated ten times, the way the build would write it.
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const context = await browser.newContext({ viewport: { width, height: 900 } });
   const p = await context.newPage();
   await p.route(`${base}/`, async (route) => {
     const res = await route.fetch();
@@ -695,19 +704,31 @@ jobs.push(["finder with 200 components", async () => {
   });
   await p.goto(`${base}/`);
   const many = slugs.length * 10;
-  assert.equal((await shown(p)).length, PAGE);
+  fills(await shown(p));
   await p.waitForTimeout(800);
   assert.ok((await p.locator(".tile[hidden] astro-island:not([ssr])").count()) === 0, "hidden tiles must not load");
+  // The row behind the button is made of pictures, and stands where the real one will.
+  const place = (sel) => p.evaluate((s) => [...document.querySelectorAll(s)].map((c) => c.getBoundingClientRect()).filter((r, _, all) => r.width && r.top === all[0].top).map((r) => [Math.round(r.left), Math.round(r.width)]), sel);
+  const peek = await place(".peek .cell");
+  assert.ok(peek.length && (await p.locator(".peek :is(a,button,input,astro-island)").count()) === 0, "nothing to press or load behind the button");
+  await p.evaluate(() => document.querySelectorAll("#sheet .cell").forEach((c) => c.setAttribute(c.offsetWidth ? "data-was" : "data-next", "")));
+  const boxes = () => p.evaluate(() => [...document.querySelectorAll("[data-was]")].map((c) => [c.offsetLeft, c.offsetTop, c.offsetWidth, c.offsetHeight].join()));
+  const were = await boxes();
   await p.click("#more button");
-  assert.equal((await shown(p)).length, PAGE * 2);
-  assert.match(await p.innerText("#more"), new RegExp(`${PAGE * 2} of ${many}`));
+  assert.deepEqual(await boxes(), were, "nothing on show moves when more arrive");
+  const two = (await shown(p)).length;
+  fills(await shown(p), 2);
+  assert.match(await p.innerText("#more"), new RegExp(`${two} of ${many}`));
+  assert.deepEqual(await place("#sheet [data-next]"), peek);
   // No holes: every row reaches both edges.
-  const rows = await p.evaluate(() => Object.values(Object.groupBy([...document.querySelectorAll(".tile:not([hidden])")].map((t) => t.getBoundingClientRect()), (r) => Math.round(r.top))).map((r) => [Math.min(...r.map((b) => b.left)), Math.max(...r.map((b) => b.right))]));
-  assert.ok(rows.every(([l, r]) => l < 2 && r > 1438), JSON.stringify(rows));
+  const rows = await p.evaluate(() => Object.values(Object.groupBy([...document.querySelectorAll(".cell")].filter((c) => c.offsetWidth).map((c) => c.getBoundingClientRect()), (r) => Math.round(r.top))).map((r) => [Math.min(...r.map((b) => b.left)), Math.max(...r.map((b) => b.right)), r.length]));
+  assert.ok(rows.every(([l, r, n]) => l < 2 && r > width - 2 && n < 4), JSON.stringify(rows));
   await p.fill("#finder [name=q]", "slider");
   assert.ok(await p.isHidden("#more"));
   await context.close();
-}]);
+};
+// One after the other, because pages this long slow down whatever else is being tested.
+jobs.push(["finder with 200 components", async () => { for (const width of [1440, 1024, 390]) await crowd(width); }]);
 
 jobs.push(["links, registry and agent files", async () => {
   const text = async (path) => {

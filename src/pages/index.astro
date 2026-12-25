@@ -6,13 +6,24 @@ import Icon from "@/site/Icon.astro";
 import CopyMark from "@/site/CopyMark.astro";
 import Pick from "@/site/Pick.astro";
 import { PAGE, wordsOf } from "@/site/find";
-import { types } from "@/data/catalog";
+import { types, type Part } from "@/data/catalog";
 import { licence, maker } from "@/data/details";
 import { addCommand, catalog, keycaps, markdownOf, sharedSize, site, sizeOf } from "@/data/source";
 
 const title = "Fidget: animated React components made of real materials";
 const description = "Animated React components that behave like mercury, ferrofluid, frost and wet ink. No dependencies, ready for the shadcn CLI and AI agents.";
 const prompt = `Read ${site}/llms.txt. It lists React components by the UI role they fill. Pick the one that suits this screen best, install it with the command on its page, and wire it to my existing state.`;
+// Two small parts share a cell. The second moves up to join the first, in the markup as well, so reading order is what you see.
+const cells: Part[][] = [];
+let half: Part[] | undefined;
+for (const p of catalog) {
+  if (p.small && half) half = void half.push(p);
+  else {
+    cells.push([p]);
+    if (p.small) half = cells.at(-1);
+  }
+}
+const first = new Set(cells.flat().slice(0, PAGE));
 const sample = catalog.find((p) => p.slug === "mercury-switch")!;
 const schema = {
   "@context": "https://schema.org",
@@ -62,8 +73,8 @@ const schema = {
 
     <div id="sheet" class="shelf">
       {/* Tiles past the first page are here for crawlers, and load nothing until they are shown. */}
-      {catalog.map((p, i) => (
-        <article class="tile" style={`--bg:${p.bg};--fg:${p.ink};--span:${p.span}`} hidden={i >= PAGE} data-span={p.span} data-slug={p.slug} data-type={p.type.toLowerCase()} data-name={wordsOf(p).name} data-also={wordsOf(p).also} data-about={wordsOf(p).about}>
+      {cells.map((cell) => <div class:list={["cell", { wide: cell.some((p) => p.span >= 8) }]} style={`--span:${Math.max(...cell.map((p) => p.span))}`}>{cell.map((p) => (
+        <article class="tile" style={`--bg:${p.bg};--fg:${p.ink}`} hidden={!first.has(p)} data-small={p.small} data-slug={p.slug} data-type={p.type.toLowerCase()} data-name={wordsOf(p).name} data-also={wordsOf(p).also} data-about={wordsOf(p).about}>
           <div class="stage"><Stage slug={p.slug} client:visible={{ rootMargin: "300px" }} /></div>
           <div class="tag">
             <div>
@@ -73,9 +84,9 @@ const schema = {
             <button class="round" type="button" data-copy={addCommand(p.slug)} data-tip="Copy install command" aria-label={`Copy install command for ${p.name}`}><CopyMark /></button>
           </div>
         </article>
-      ))}
+      ))}</div>)}
     </div>
-    <div id="more" class="more" hidden={catalog.length <= PAGE}><button class="btn" type="button"><Icon name="down" /><b>Show more</b></button><span></span></div>
+    <div id="more" class="more" hidden={catalog.length <= PAGE}><div class="peek" aria-hidden="true"></div><button class="btn" type="button"><Icon name="down" /><b>Show more</b></button><span></span></div>
 
     <div id="list" class="list" hidden>
       <table class="table">
@@ -141,19 +152,27 @@ const schema = {
   .do .btn{min-width:276px;padding-left:18px}
   .do a{display:inline-flex;align-items:center;gap:7px;font-weight:520;text-decoration-thickness:1px;text-underline-offset:5px;padding:8px 0}
 
-  /* One sheet of paper with the parts laid out on it. Lines come from the gaps. */
+  /* One sheet of paper with the parts laid out on it. Lines come from the gaps.
+     A cell holds one part, or two small ones on top of each other.
+     The starting width is just over what one more cell would need, so it alone sets how many share a row. What is left goes
+     mostly to the parts that ask for room. Cells and rows both stretch, so any number of parts and any search fills them without holes. */
   .shelf{display:flex;flex-wrap:wrap;gap:1px;padding-block:1px;background:#dcdcda}
-  .tile{flex:var(--span) 1 calc(100%*var(--span)/12 - 1px);display:flex;flex-direction:column;min-width:0;height:600px;background:var(--bg);color:var(--fg);overflow:clip}
+  .cell{flex:calc((var(--span) - 3)*(var(--span) - 3)) 1 max(25.1%,340px);display:flex;flex-direction:column;gap:1px;min-width:0;height:560px}
+  .cell.wide{flex-basis:50.1%}
+  .cell:not(:has(>:not([hidden]))){display:none}
+  .tile{flex:1 1 0;display:flex;flex-direction:column;min-height:0;background:var(--bg);color:var(--fg);overflow:clip}
   .tile .stage{flex:1;min-height:0;padding:28px clamp(16px,2.4vw,36px) 0;isolation:auto}
+  .tile[data-small] .stage{padding-top:12px}
+  .tile[data-small] .tag{padding-bottom:20px}
   .tile{position:relative;isolation:isolate}
   .tile .stage{position:static}
   .tag{position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:20px;padding:0 var(--pad) 26px clamp(18px,2vw,28px);padding-right:clamp(18px,2vw,28px)}
   .tag h2{font-size:17px;font-weight:620;letter-spacing:-.01em;line-height:1.4}
-  .tag h2 a{text-decoration:none;white-space:nowrap}
+  .tag h2 a{margin-right:10px;text-decoration:none;white-space:nowrap}
   /* The whole caption opens the page. */
   .tag h2 a::after{content:"";position:absolute;z-index:1;inset:-12px 0 0}
   .tag .round{z-index:2}
-  .tag h2 span{display:inline-block;margin-left:10px;font-weight:430;opacity:.68}
+  .tag h2 span{display:inline-block;font-weight:430;opacity:.68}
   .tag p{max-width:34em;font-size:16px;line-height:1.4;text-wrap:pretty;opacity:.82}
   .tag h2 :global(.icon){display:inline-block;width:16px;height:16px;margin-left:5px;vertical-align:-2px;stroke-width:1.8;opacity:0;translate:-6px 0;transition:opacity .16s,translate .2s var(--ease)}
   .tag h2 a:focus-visible~:global(.icon){opacity:1;translate:0 0}
@@ -179,7 +198,11 @@ const schema = {
   .seek button{appearance:none;flex:none;display:grid;place-items:center;width:32px;height:32px;margin-left:-4px;padding:0;border:0;border-radius:99px;background:#14151a12;color:inherit;cursor:pointer}
   .seek button :global(.icon){width:15px;height:15px;stroke-width:2}
   .count{flex:none;color:var(--soft);font-size:16px;white-space:nowrap;font-variant-numeric:tabular-nums}
-  .more{display:flex;flex-direction:column;align-items:center;gap:10px;padding:44px var(--pad);border-top:1px solid #dcdcda;color:var(--soft)}
+  .more{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;gap:10px;padding:176px var(--pad) 40px;color:var(--soft);cursor:pointer}
+  /* The next row, sinking into the paper. Pictures only, so nothing loads or moves before it is asked for. */
+  .peek{position:absolute;z-index:-1;inset:0;display:flex;flex-wrap:wrap;gap:1px;overflow:clip;background:#dcdcda}
+  .peek :global(img){flex:none;align-self:center;width:min(100%,448px);margin-top:36px;mask:linear-gradient(90deg,#0000,#000 14%,#000 86%,#0000),linear-gradient(#0000,#000 14%);mask-composite:intersect}
+  .peek::after{content:"";position:absolute;inset:0;background:linear-gradient(#f3f3f200,#f3f3f259 28%,#f3f3f2c7 54%,#f3f3f2f5 74%,#f3f3f2)}
   .list{padding:20px var(--pad) clamp(56px,6vw,96px);border-top:1px solid var(--line)}
   .none q{overflow-wrap:anywhere}
   .none{display:grid;justify-items:center;align-content:center;gap:20px;min-height:min(60svh,480px);padding:40px var(--pad);border-top:1px solid var(--line);text-align:center;font-size:clamp(24px,2.6vw,36px);font-weight:520;letter-spacing:-.025em;line-height:1.2}
@@ -225,15 +248,18 @@ const schema = {
   @media (hover:hover){.table tbody tr:hover{background:linear-gradient(90deg,#fff0,#fff 12%,#fff 88%,#fff0)}.table tr:hover img{scale:1.05}}
   .note{margin-top:18px;color:var(--soft);font-size:16px}
 
+  @media (min-width:1720px){.cell{flex-basis:20.1%}.cell.wide{flex-basis:40.2%}}
+  @media (max-width:1099px){.cell{flex-basis:max(33.5%,340px)}}
   @media (max-width:1240px){
-    .tile{flex:1 1 calc(50% - 1px)}
     .finder{flex-wrap:wrap}
     .finder :global(.pick:has([name=type])){order:1;flex:1 0 100%;overflow-x:auto;scrollbar-width:none;margin-inline:calc(var(--pad)*-1);padding-inline:var(--pad)}
     .table .wide{display:none}
   }
   @media (max-width:760px){
+    .cell,.cell.wide{flex-basis:100%;height:auto}
+    .tile{flex:0 0 520px}
+    .tile[data-small]{flex-basis:300px}
     .say,.agents{grid-template-columns:minmax(0,1fr)}
-    .tile{flex-basis:100%;height:520px}
     .seek kbd,.table .mid{display:none}
     .count{position:absolute;clip-path:inset(50%)}
     .table .pic{width:94px;padding-right:14px}

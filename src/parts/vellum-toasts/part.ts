@@ -1,7 +1,7 @@
 import { INK, PAPER, type Entry } from "../../data/part.ts";
 
 export default {
-  added: "2026-12-24T12:17",
+  added: "2026-12-24T12:17", place: -8,
   name: "Vellum Toasts", role: "Toast notifications", type: "Feedback", span: 5, bg: PAPER, ink: INK,
   also: "alert message snackbar notification",
   line: "Messages on tracing paper. They float down onto a pile you can half see through.",

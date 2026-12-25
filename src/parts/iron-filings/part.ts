@@ -1,7 +1,7 @@
 import { INK, PAPER, type Entry } from "../../data/part.ts";
 
 export default {
-  added: "2026-12-24T12:16",
+  added: "2026-12-24T12:16", place: 15,
   name: "Iron Filings", role: "Segmented control", type: "Inputs", span: 7, bg: PAPER, ink: INK,
   also: "radio group options pricing toggle",
   line: "The thumb is a magnet. Move it and thousands of filings line up again.",

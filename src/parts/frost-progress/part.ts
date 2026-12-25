@@ -2,7 +2,7 @@ import { NIGHT, type Entry } from "../../data/part.ts";
 
 export default {
   added: "2026-12-24T12:19",
-  name: "Frost Progress", role: "Progress bar", type: "Feedback", span: 7, bg: NIGHT, ink: "#ffffff",
+  name: "Frost Progress", role: "Progress bar", type: "Feedback", span: 7, small: true, bg: NIGHT, ink: "#ffffff",
   also: "upload download percent",
   line: "Ice branches along the glass as far as the work has got.",
   seo: "An animated React progress bar that freezes over. Ice crystals branch along dark glass as the value rises and thaw when it falls. Accessible progressbar.",

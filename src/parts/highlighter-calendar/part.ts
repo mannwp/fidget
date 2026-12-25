@@ -1,7 +1,7 @@
 import { INK, PAPER, type Entry } from "../../data/part.ts";
 
 export default {
-  added: "2026-12-24T12:06",
+  added: "2026-12-24T12:06", place: 6,
   name: "Highlighter Calendar", role: "Date range picker", type: "Inputs", span: 5, bg: PAPER, ink: INK,
   also: "datepicker calendar booking schedule",
   line: "Pick a start and the marker follows you to the end, row by row.",

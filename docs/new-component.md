@@ -10,14 +10,14 @@
 
    | File | Holds |
    | --- | --- |
-   | `part.ts` | Catalogue entry. `added` is the time you made it and sets the landing page order |
+   | `part.ts` | Catalogue entry. `added` is the time you made it. The landing page shows the newest first, after the ones with a `place` at the top |
    | `demo.tsx` | The demo, which is also the printed example, so write it as a user would |
    | `drive.mjs` | `check` is required: what it does by keyboard. `pose` is the moment for the share image, `scene` the moves for `film.mjs` |
    | `look.ts` | Optional. What it does by itself the first time its tile is seen. Leave it out when that would submit, delete or play a sound |
 
    `src/parts/mercury-switch/` is the shortest complete example. Done when `pnpm check` is clean and the tile shows on the landing page.
 
-4. **Film it and look.** `node scripts/film.mjs <slug>`, then open the sheet. Look at the first frame, the moment of change, both extremes and 390 px wide. Done when each frame looks intended with nothing left to fix.
+4. **Film it and look.** `node scripts/film.mjs <slug>`, then open the sheet. Look at the first frame, the moment of change, both extremes and 390 px wide. A landing page tile can be as narrow as 340 px and has about 400 px of height for the demo, or 150 px with `small`. Done when each frame looks intended with nothing left to fix.
 
 5. **Draw its pictures:** `pnpm og <slug>`. Without the name it redraws every part's, which would clash with other branches.
 

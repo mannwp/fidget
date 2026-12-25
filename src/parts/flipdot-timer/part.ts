@@ -1,7 +1,7 @@
 import { INK, PAPER, type Entry } from "../../data/part.ts";
 
 export default {
-  added: "2026-12-25T10:02",
+  added: "2026-12-25T10:02", place: 7,
   name: "Flipdot Timer", role: "Countdown", type: "Feedback", span: 6, bg: PAPER, ink: INK,
   also: "timer clock count down seconds expires resend flip dot",
   line: "A flip-dot sign. Each second, only the discs that have to change turn over.",

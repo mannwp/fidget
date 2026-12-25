@@ -1,7 +1,7 @@
 import { INK, PAPER, type Entry } from "../../data/part.ts";
 
 export default {
-  added: "2026-12-25T10:13",
+  added: "2026-12-25T10:13", place: -2,
   name: "Fore Edge", role: "Pagination", type: "Navigation", span: 6, bg: PAPER, ink: INK,
   also: "pages pager next previous page numbers results",
   line: "An open book seen from the edge. Leaves turn from one stack to the other, so you see how far in you are.",

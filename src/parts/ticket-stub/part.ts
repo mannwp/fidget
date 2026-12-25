@@ -1,7 +1,7 @@
 import { INK, PAPER, type Entry } from "../../data/part.ts";
 
 export default {
-  added: "2026-12-25T10:09",
+  added: "2026-12-25T10:09", place: 13,
   name: "Ticket Stub", role: "Slide to confirm", type: "Buttons", span: 6, bg: PAPER, ink: INK,
   also: "swipe to unlock redeem coupon voucher pass one time",
   line: "Pull the stub and the perforations part one by one. Nothing is used until the last one goes.",
