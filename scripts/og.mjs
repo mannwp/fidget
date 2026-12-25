@@ -13,6 +13,8 @@ const total = queue.length;
 await Promise.all(Array.from({ length: 5 }, async () => {
   const page = await browser.newPage({ viewport: { width: 600, height: 315 }, deviceScaleFactor: 2, permissions: ["clipboard-write"] });
   page.setDefaultTimeout(4000);
+  // Without a graphics card, moving parts are drawn with less detail. A share image has time for all of it.
+  await page.addInitScript(() => { WebGL2RenderingContext.prototype.getExtension = () => null; });
   for (let part; (part = queue.shift()); ) {
     const { slug, name, role } = part;
     await page.goto(`${base}/stage/${slug}`, { waitUntil: "load" });

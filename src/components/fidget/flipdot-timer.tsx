@@ -87,8 +87,9 @@ export function FlipdotTimer({ label, seconds, running = true, onDone, doneText 
             const to = r && (bits >> (r - 1)) & 1 ? 1 : 0;
             if (to === d.to) continue;
             if (first < 0) first = c;
+            // A disc that is already turning goes straight back.
+            if (d.x === d.to) d.wait = (c - first) * 0.022 + r * 0.003;
             d.to = to;
-            d.wait = (c - first) * 0.022 + r * 0.003;
           }
         });
       }

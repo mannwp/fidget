@@ -30,10 +30,17 @@ let gl: WebGL2RenderingContext | null | undefined;
 let programs = new Map<string, { program: WebGLProgram; at: Map<string, WebGLUniformLocation | null> }>();
 let uploads = new WeakMap<Texture, { texture: WebGLTexture; version: number }>();
 
+// True when there is no graphics card to draw with, so the processor works out every pixel.
+let soft = false;
+/** When each canvas was last drawn, its usual time between frames, and how much of the detail it can afford while it moves. */
+const paces = new WeakMap<HTMLCanvasElement, { last: number; gap: number; detail: number; rest: number }>();
+
 function context() {
   if (gl === undefined) {
     gl = document.createElement("canvas").getContext("webgl2", { alpha: true, antialias: false });
     if (!gl) return null;
+    // Chrome does not count this as a performance caveat, so it has to be told by name.
+    soft = /swiftshader|llvmpipe|basic render/i.test(gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info")?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER));
     gl.canvas.addEventListener("webglcontextlost", () => {
       gl = undefined;
       programs = new Map();
@@ -61,8 +68,37 @@ function compile(g: WebGL2RenderingContext, frag: string) {
   return { program, at: new Map<string, WebGLUniformLocation | null>() };
 }
 
-/** Runs `frag` over the canvas at its laid out size. Returns false when WebGL is not available. */
+/**
+ * Runs `frag` over the canvas at its laid out size. Returns false when WebGL is not available.
+ * On a machine that cannot keep up, frames in motion are worked out with fewer pixels, and the last one is drawn again in full.
+ */
 export function shade(canvas: HTMLCanvasElement, frag: string, uniforms: Uniforms = {}, textures: Record<string, Texture> = {}) {
+  let pace = paces.get(canvas);
+  if (!pace) paces.set(canvas, (pace = { last: -1e4, gap: 16, detail: 1, rest: 0 }));
+  const now = performance.now();
+  const gap = now - pace.last;
+  pace.last = now;
+  clearTimeout(pace.rest);
+  if (gap > 250) {
+    // It had come to rest. Whatever held it up may be over.
+    pace.detail = Math.min(1, pace.detail * 1.2);
+    return paint(canvas, frag, uniforms, textures, 1);
+  }
+  // A little at a time, so the change is never seen. It has to come back while moving too: some parts never rest.
+  // An even 30 frames a second is left alone, because browsers hold pages to that to save power.
+  pace.gap += (gap - pace.gap) * 0.15;
+  if (pace.gap > 36) pace.detail = Math.max(0.6, pace.detail * 0.97);
+  else if (pace.gap < 20) pace.detail = Math.min(1, pace.detail * 1.005);
+  const full = canvas.width * canvas.height;
+  const detail = Math.max(0.6, Math.min(pace.detail, soft ? Math.sqrt(MOST / full) : 1));
+  if (detail < 1) pace.rest = window.setTimeout(() => paint(canvas, frag, uniforms, textures, 1), 160 + pace.gap * 2);
+  return paint(canvas, frag, uniforms, textures, detail);
+}
+
+/** How many pixels a moving frame may have when the processor draws them. */
+const MOST = 5e4;
+
+function paint(canvas: HTMLCanvasElement, frag: string, uniforms: Uniforms, textures: Record<string, Texture>, detail: number) {
   const g = context();
   const flat = canvas.getContext("2d");
   const [w, h] = [canvas.offsetWidth, canvas.offsetHeight];
@@ -73,6 +109,7 @@ export function shade(canvas: HTMLCanvasElement, frag: string, uniforms: Uniform
     canvas.width = pw;
     canvas.height = ph;
   }
+  const [vw, vh] = [Math.round(pw * detail), Math.round(ph * detail)];
   if (g.canvas.width < pw || g.canvas.height < ph) {
     g.canvas.width = Math.max(g.canvas.width, pw);
     g.canvas.height = Math.max(g.canvas.height, ph);
@@ -84,9 +121,9 @@ export function shade(canvas: HTMLCanvasElement, frag: string, uniforms: Uniform
     return p.at.get(name)!;
   };
   g.useProgram(p.program);
-  g.viewport(0, 0, pw, ph);
+  g.viewport(0, 0, vw, vh);
   g.uniform2f(at("R"), w, h);
-  g.uniform1f(at("S"), ratio);
+  g.uniform1f(at("S"), ratio * detail);
   for (const [name, v] of Object.entries(uniforms)) {
     if (typeof v === "number") g.uniform1f(at(name), v);
     else if (v instanceof Float32Array) g.uniform4fv(at(name), v);
@@ -114,6 +151,6 @@ export function shade(canvas: HTMLCanvasElement, frag: string, uniforms: Uniform
   g.clear(g.COLOR_BUFFER_BIT);
   g.drawArrays(g.TRIANGLES, 0, 3);
   flat.globalCompositeOperation = "copy";
-  flat.drawImage(g.canvas, 0, g.canvas.height - ph, pw, ph, 0, 0, pw, ph);
+  flat.drawImage(g.canvas, 0, g.canvas.height - vh, vw, vh, 0, 0, pw, ph);
   return true;
 }

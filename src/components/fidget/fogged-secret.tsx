@@ -250,17 +250,14 @@ void main(){
   float edge=(noise(p*.22)-.5)*.30+(noise(p*.7)-.5)*.12;
   float m=texture(mask,uv).r;
   float fog=1.-smoothstep(.28,.62,m+edge*step(.02,m)*step(m,.98));
-  vec3 a=beads(p,2.6,.75),b=beads(p+vec2(1.7,4.1),6.5,.34);
-  vec3 n=(a*.55+b)*fog;
+  vec3 n=fog>0.?(beads(p,2.6,.75)*.55+beads(p+vec2(1.7,4.1),6.5,.34))*fog:vec3(0.);
   // A few beads survive along the wet edge of a wipe.
   float rim=smoothstep(.02,.30,m)*smoothstep(.98,.60,m);
-  vec3 w=beads(p+vec2(3.1,.7),4.6,.5)*rim;n+=w;
+  if(rim>0.)n+=beads(p+vec2(3.1,.7),4.6,.5)*rim;
   vec3 c=textureLod(scene,uv-n.xy*n.z*vec2(.030,.055),fog*4.6+.0).rgb;
-  vec3 soft=textureLod(scene,uv,5.4).rgb;
-  vec3 mist=soft*.62+vec3(.300,.335,.360)*(.86+.22*fbm(p*.02))*(1.-uv.y*.28);
-  c=mix(c,mist,fog*.80);
+  if(fog>0.)c=mix(c,textureLod(scene,uv,5.4).rgb*.62+vec3(.300,.335,.360)*(.86+.22*(.5*noise(p*.02)+.25*noise(p*.04+3.)+.125*noise(p*.08+7.)+.047))*(1.-uv.y*.28),fog*.80);
   c+=n.z*(n.y*.5+.18)*vec3(.62,.70,.76)*.42;
-  c+=pow(max(0.,dot(normalize(vec3(-n.xy,.8)),normalize(vec3(.5,.75,.6)))),24.)*n.z*.35;
+  if(n.z>0.)c+=pow(max(0.,dot(normalize(vec3(-n.xy,.8)),normalize(vec3(.5,.75,.6)))),24.)*n.z*.35;
   for(int i=0;i<8;i++){vec4 d=drops[i];if(d.w<.5)continue;
     vec2 q=(p-d.xy)/vec2(d.z,d.z*1.25);float l=dot(q,q);
     if(l<1.){vec3 r=textureLod(scene,uv-q*.09,1.5).rgb;c=mix(r*1.25+vec3(.05),vec3(.9,.95,1.),smoothstep(.25,.0,length(q-vec2(-.3,-.4)))*.8)+q.y*.12*vec3(.7,.8,.9);c*=1.-smoothstep(.6,1.,l)*.35;}}

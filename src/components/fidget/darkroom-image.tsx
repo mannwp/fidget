@@ -83,8 +83,8 @@ void main(){
   vec2 p=P,uv=p/R;
   // The tray is being rocked: refraction and a slow band of light on the surface, calming as the print finishes.
   float live=1.-smoothstep(.72,.97,t);
-  float e=2.;float h=ripple(p);
-  vec2 g=vec2(ripple(p+vec2(e,0.))-h,ripple(p+vec2(0.,e))-h)/e;
+  vec2 g=vec2(0.);
+  if(live>0.){float h=ripple(p);g=vec2(dFdx(h),-dFdy(h))*S;} // up is down in P
   vec2 q=clamp(uv+g*vec2(R.y/R.x,1.)*.42*live,0.,1.);
   float box=R.x/R.y;q=(q-.5)*vec2(min(1.,box/shape),min(1.,shape/box))+.5; // object-fit: cover
   vec3 full=t>0.?texture(photo,q).rgb:vec3(1.);

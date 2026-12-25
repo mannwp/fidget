@@ -115,6 +115,7 @@ void main(){
   c+=vec3(.16)*exp(-pow(y/.6,2.))*smoothstep(R.x-m+4.,R.x-m-10.,p.x)*(1.-inside)*.35;
   // Glass.
   float body=smoothstep(px,-px,d);
+  if(body<=0.){float al=clamp(max(c.r,max(c.g,c.b)),0.,1.);o=vec4(min(c,vec3(1.)),al);return;}
   vec3 g=c*.55;
   float in_=smoothstep(-r*.9,r*.9,q.x);
   g+=mix(vec3(.10,.12,.15),vec3(.24,.27,.33),smoothstep(r,-r,q.y))*.75;

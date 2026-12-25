@@ -8,7 +8,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
-import { eventually, sharp } from "./help.mjs";
+import { eventually, sharp, jump } from "./help.mjs";
 import { catalog, drives } from "./parts.mjs";
 import { finder, PAGE, wordsOf } from "../src/site/find.ts";
 import middleware, { wantsMarkdown } from "../middleware.ts";
@@ -266,6 +266,115 @@ jobs.push(["a parent that says no, and a form that is reset", async () => {
   assert.deepEqual(errors, []);
   await close();
 }]);
+jobs.push(["a refused time, knob, paint and like, and a file that comes back", async () => {
+  const { page: p, errors, close } = await open("/stage/refusals", { viewport: { width: 900, height: 5600 } });
+  const calls = (name) => p.evaluate((n) => globalThis.calls[n] ?? [], name);
+  const state = (at) => p.evaluate((q) => ["[aria-label$=ime]", "[aria-label$=evel]", ":checked"].map((s) => document.querySelector(`${q} ${s}`).value), at);
+  const change = async (at) => {
+    await p.locator(`${at} .fg-sundial [type=range]`).press("ArrowRight");
+    await p.locator(`${at} .fg-moire [type=range]`).press("ArrowRight");
+    await p.locator(`${at} .fg-fan [type=radio]`).nth(1).press("Space");
+  };
+  await change("#held");
+  await p.click("#held .fg-dandy");
+  assert.deepEqual([await calls("time"), await calls("level"), await calls("paint"), await calls("like")], [["10:15"], [41], ["Green"], [true]], "each asks once");
+  await eventually(async () => assert.deepEqual([...(await state("#held")), await p.getAttribute("#held .fg-dandy", "aria-pressed")], ["600", "40", "Red", "false"]));
+
+  const sent = () => p.evaluate(() => new URLSearchParams(new FormData(document.querySelector("#again"))).toString());
+  await change("#again");
+  await eventually(async () => assert.deepEqual([await sent(), await state("#again")], ["time=10%3A15&paint=Green", ["615", "41", "Green"]]));
+  await p.evaluate(() => document.querySelector("#again").reset());
+  await eventually(async () => assert.deepEqual([await sent(), await state("#again")], ["time=10%3A00&paint=Red", ["600", "40", "Red"]]));
+
+  // Dropped on the tube, refused by the server, and ready to be sent again.
+  const drop = () => p.evaluate(() => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File(["x"], "claim.pdf"));
+    for (const type of ["dragover", "drop"]) document.querySelector("#tube .fg-tube").dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }));
+  });
+  for (const times of [1, 2]) {
+    await drop();
+    await eventually(async () => assert.deepEqual([(await calls("sent")).length, await p.textContent("#tube [role=status]"), await p.getAttribute("#tube .fg-tube", "data-state")], [times, "It came back. Try again", "back"]));
+  }
+  assert.deepEqual(errors, []);
+  await close();
+}]);
+jobs.push(["a shader on a machine that falls behind, catches up and rests", async () => {
+  const { page: p, close } = await open("/stage/eclipse-toggle");
+  await p.addInitScript(() => {
+    // Any machine counts as one with a graphics card here, so that only late frames can lower the detail.
+    WebGL2RenderingContext.prototype.getExtension = () => null;
+    const { viewport } = WebGL2RenderingContext.prototype;
+    WebGL2RenderingContext.prototype.viewport = function (x, y, w, h) { globalThis.wide = w; viewport.call(this, x, y, w, h); };
+  });
+  await p.clock.install();
+  await p.reload();
+  await p.waitForFunction(() => Object.keys(document.querySelector(".fg-eclipse") ?? {}).some((k) => k.startsWith("__react")));
+  if ((await p.getAttribute(".fg-eclipse", "aria-checked")) === "false") await p.click(".fg-eclipse");
+  await p.clock.pauseAt(Date.now() + 2000);
+  const full = await p.evaluate(() => document.querySelector(".fg-eclipse canvas").width);
+  const wide = () => p.evaluate(() => globalThis.wide);
+  const frames = async (n, ms) => { for (let i = 0; i < n; i++) await p.clock.fastForward(ms); };
+  // The corona drifts for as long as it is dark, so it never rests in between.
+  await frames(90, 16);
+  assert.equal(await wide(), full, "all of it while frames are on time");
+  await frames(60, 33);
+  assert.equal(await wide(), full, "and when the browser holds the page to 30 a second");
+  await frames(50, 60);
+  assert.ok(await wide() < full * 0.7, "less when they are late");
+  await frames(60, 60);
+  await p.click(".fg-eclipse");
+  await p.clock.runFor(6000);
+  assert.equal(await wide(), full, "all of it at rest");
+  await p.click(".fg-eclipse");
+  await frames(50, 60);
+  assert.ok(await wide() < full * 0.7, "less again");
+  await p.clock.runFor(4000);
+  assert.equal(await wide(), full, "and back while it is still moving");
+  await close();
+}]);
+jobs.push(["a wrong file, a disabled fan, a described field and a chart that changes", async () => {
+  const { page: p, errors, close } = await open("/stage/refusals", { viewport: { width: 900, height: 6800 } });
+  const drop = (name, type) => p.evaluate(([n, t]) => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File(["x"], n, { type: t }));
+    for (const kind of ["dragover", "drop"]) document.querySelector("#tube .fg-tube").dispatchEvent(new DragEvent(kind, { bubbles: true, cancelable: true, dataTransfer }));
+  }, [name, type]);
+  await drop("run.exe", "application/x-msdownload");
+  await eventually(async () => assert.equal(await p.textContent("#tube [role=status]"), "It came back. Try again"));
+  await drop("SCAN.PDF", "");
+  await eventually(async () => assert.deepEqual(await p.evaluate(() => globalThis.calls.sent), ["SCAN.PDF"], "only the one that fits is sent"));
+  await eventually(async () => assert.equal(await p.getAttribute("#tube .fg-tube", "data-state"), "back"));
+  await drop("a.png", "image/png");
+  await eventually(async () => assert.deepEqual(await p.evaluate(() => globalThis.calls.sent), ["SCAN.PDF", "a.png"]));
+
+  const [why, tip] = (await p.getAttribute("#told", "aria-describedby")).split(" ");
+  assert.deepEqual([why, await p.evaluate((id) => document.getElementById(id).textContent, tip)], ["why", "Eight letters"], "the field keeps its own description");
+
+  const lie = () => p.evaluate(() => [...document.querySelectorAll(".off label")].map((el) => el.style.transform));
+  const still = await lie();
+  const b = await p.locator(".off label").nth(2).boundingBox();
+  await p.mouse.move(b.x + b.width - 4, b.y + 30);
+  await p.waitForTimeout(300);
+  assert.deepEqual(await lie(), still, "a disabled fan lies still");
+
+  // How much is drawn in each group, below the pins.
+  const piles = () => p.evaluate(() => {
+    const c = document.querySelector("#pour canvas"), [w, h] = [Math.floor(c.width / 3), Math.floor(c.height * 0.5)];
+    return [0, 1, 2].map((i) => c.getContext("2d").getImageData(i * w, h, w, c.height - h).data.reduce((sum, v, k) => (k % 4 === 3 ? sum + v : sum), 0));
+  });
+  const settled = () => eventually(async () => { const was = await piles(); await p.waitForTimeout(350); assert.deepEqual(await piles(), was, "the balls come to rest"); }, 9000);
+  await settled();
+  const [few, most, half] = await piles();
+  assert.ok(most > half * 1.4 && half > few * 1.3, `200, 800 and 400 look different: ${[few, most, half]}`);
+  const jumped = await jump(p, "#pour button", [900]);
+  await settled();
+  const then = await piles();
+  assert.ok(jumped < 0.5, `the balls already there stay: ${jumped.toFixed(2)} changed in one frame`);
+  assert.ok(then[2] > half * 1.3 && Math.abs(then[0] - few) < few * 0.05, `only the third pile grows: ${then}`);
+  assert.deepEqual(errors, []);
+  await close();
+}]);
 jobs.push(["a letter clicked twice, a new tape and new ink", async () => {
   const { page: p, errors, close } = await open("/stage/refusals", { viewport: { width: 900, height: 3600 } });
   const calls = (name) => p.evaluate((n) => globalThis.calls[n] ?? [], name);
@@ -394,7 +503,7 @@ jobs.push(["selected text shows on light and dark", async () => {
 jobs.push(["search words", () => {
   const { find, meant } = finder(catalog.map((p) => ({ slug: p.slug, type: p.type.toLowerCase(), ...wordsOf(p) })));
   const slugsFor = (q, type = "") => find(q, type).map((p) => p.slug);
-  for (const [q, slug] of Object.entries({ slider: "prism-slider", SLIDERS: "prism-slider", "dark mode": "eclipse-toggle", datepicker: "highlighter-calendar", spinner: "chladni-loader", password: "rope-password", "api key": "fogged-secret", dropdown: "membrane-menu", "check box": "wax-seal", wizard: "chroma-stepper", quantity: "barrier-stepper", graph: "harp-chart", "progress bar": "frost-progress", upload: "frost-progress", modal: "folded-letter", pagination: "fore-edge", "date range": "highlighter-calendar", Notifications: "vellum-toasts" }))
+  for (const [q, slug] of Object.entries({ slider: "prism-slider", SLIDERS: "prism-slider", "dark mode": "eclipse-toggle", datepicker: "highlighter-calendar", spinner: "chladni-loader", password: "rope-password", "api key": "fogged-secret", dropdown: "membrane-menu", "check box": "wax-seal", wizard: "chroma-stepper", quantity: "barrier-stepper", graph: "harp-chart", "progress bar": "frost-progress", upload: "tube-upload", "upload percent": "frost-progress", modal: "folded-letter", pagination: "fore-edge", "date range": "highlighter-calendar", Notifications: "vellum-toasts" }))
     assert.ok(slugsFor(q).includes(slug), `"${q}" does not find ${slug}`);
   for (const p of catalog) assert.ok(slugsFor(p.name)[0] === p.slug && slugsFor(p.role).includes(p.slug), `${p.name} is not found by its name and role`);
   assert.equal(slugsFor("").length, catalog.length);

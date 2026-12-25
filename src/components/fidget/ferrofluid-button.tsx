@@ -19,7 +19,8 @@ export function FerrofluidButton({ reach = 24, range = 90, children, className, 
   const x = useRef<Spring>({ x: 0, v: 0 });
   const y = useRef<Spring>({ x: 0, v: 0 });
   const pull = useRef<Spring>({ x: 0, v: 0 });
-  const ring = useRef(9);
+  // How far the last three ripples have run. Pressing again starts another and leaves those on their way.
+  const rings = useRef([9, 9, 9]);
   const press = useRef<Spring>({ x: 0, v: 0 });
   const want = useRef({ x: 0, y: 0, pull: 0, press: 0 });
 
@@ -31,15 +32,15 @@ export function FerrofluidButton({ reach = 24, range = 90, children, className, 
       moving = spring(y.current, w.y, 260, 24, dt, 0.05) || moving;
       moving = spring(pull.current, w.pull, w.pull > pull.current.x ? 210 : 330, w.pull > pull.current.x ? 13 : 17, dt, 0.002) || moving;
       moving = spring(press.current, w.press, 500, 24, dt) || moving;
-      if (ring.current < 9) {
-        ring.current += dt * 3.4;
+      if (rings.current.some((r) => r < 9)) {
+        rings.current = rings.current.map((r) => Math.min(9, r + dt * 3.4));
         moving = true;
       }
       return moving;
     },
     () => {
       if (canvas.current)
-        shade(canvas.current, FRAG, { PAD: pad, mouse: [x.current.x + pad, y.current.x + pad], pull: Math.max(0, pull.current.x), reach, ring: ring.current, press: press.current.x });
+        shade(canvas.current, FRAG, { PAD: pad, mouse: [x.current.x + pad, y.current.x + pad], pull: Math.max(0, pull.current.x), reach, ring: rings.current, press: press.current.x });
     },
   );
 
@@ -82,7 +83,7 @@ export function FerrofluidButton({ reach = 24, range = 90, children, className, 
       const b = e.currentTarget.getBoundingClientRect();
       x.current.x = want.current.x = e.clientX - b.left;
       y.current.x = want.current.y = e.clientY - b.top;
-    } else if (press.current.x > 0.2 && !calm()) ring.current = 0;
+    } else if (press.current.x > 0.2 && !calm()) rings.current = [0, ...rings.current.slice(0, 2)];
     if (e.pointerType === "touch") want.current.pull = to;
     wake();
   };
@@ -96,7 +97,7 @@ export function FerrofluidButton({ reach = 24, range = 90, children, className, 
 }
 
 const FRAG = `
-uniform vec2 mouse;uniform float pull,reach,ring,press,PAD;
+uniform vec2 mouse;uniform float pull,reach,press,PAD;uniform vec3 ring;
 vec2 half_;float rr,A;
 // Distance along the outline of the pill, so spikes stand square to its edge.
 float along(vec2 q){
@@ -132,7 +133,8 @@ float field(vec2 q){
 }
 float height(vec2 q){
   float still=body(q);
-  float d=mix(field(q),still,smoothstep(-1.,-7.,still));
+  // Spikes only change the shape near its edge.
+  float d=still<-7.?still:mix(field(q),still,smoothstep(-1.,-7.,still));
   float t=clamp(-d/(rr*.62),0.,1.);
   float h=sqrt(t*(2.-t))*rr*.52;
   vec2 m=mouse-PAD-half_;
@@ -144,13 +146,16 @@ float height(vec2 q){
   float dist=length(q-m);
   h+=cone*7.*pull*inside*exp(-dist*dist/420.)*t;
   h-=press*5.*exp(-dist*dist/420.)*t;
-  h+=sin(dist*.34-ring*7.)*exp(-pow((dist-ring*42.)/20.,2.))*3.2*max(0.,1.-ring*.45)*t;
+  vec3 off=(vec3(dist)-ring*42.)/20.;
+  h+=dot(sin(vec3(dist*.34)-ring*7.)*exp(-off*off),max(vec3(0.),1.-ring*.45))*3.2*t;
   return h;
 }
 void main(){
   vec2 p=P;half_=(R-2.*PAD)*.5;rr=min(half_.y,half_.x);
   vec2 q=p-PAD-half_;float px=1./S;
   float d=field(q);
+  float sh=smoothstep(15.,-6.,body(q-vec2(0.,7.)))*.26;
+  if(d>px){o=vec4(0.,0.,0.,sh);return;}
   float e=.6;
   vec3 n=normalize(vec3(height(q-vec2(e,0.))-height(q+vec2(e,0.)),height(q+vec2(0.,e))-height(q-vec2(0.,e)),2.*e));
   vec3 r=reflect(vec3(0.,0.,-1.),n);
@@ -160,7 +165,6 @@ void main(){
   c+=vec3(.55,.68,.95)*pow(max(dot(r,normalize(vec3(.75,-.25,.35))),0.),14.)*.22;
   c+=vec3(.9,.72,.55)*pow(max(dot(r,normalize(vec3(-.7,-.55,.3))),0.),18.)*.12;
   float a=smoothstep(px*.7,-px*.7,d);
-  float sh=smoothstep(15.,-6.,body(q-vec2(0.,7.)))*.26;
   o=vec4(c*a,a+sh*(1.-a));
 }`;
 

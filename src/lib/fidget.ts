@@ -3,9 +3,11 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 export const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
+let less: MediaQueryList | undefined;
 /** True when the person has asked their OS for less motion. */
 export const calm = () =>
-  typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Every spring asks at every step, so the query is made once. It keeps itself up to date.
+  typeof matchMedia !== "undefined" && (less ??= matchMedia("(prefers-reduced-motion: reduce)")).matches;
 
 export type Spring = { x: number; v: number };
 

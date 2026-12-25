@@ -21,6 +21,8 @@ Most of these rules come from a fault that got past the tests.
 ## Shaders
 
 - `shade` runs every part in one shared context, because browsers allow only a few. The result is copied out, with premultiplied alpha.
+- On a machine that falls behind, or has no graphics card, `shade` draws moving frames with fewer pixels and the resting one in full. Take `S` as the real scale of the drawing, not `devicePixelRatio`.
+- Return early where the answer is known, such as outside the shape. Without a graphics card every pixel is paid for.
 - Detail finer than about 4 pixels has to be averaged over the pixel. Turn or scale it inside the shader: a CSS transform on the finished canvas makes it shimmer.
 - Square with `x*x`. `pow` with a negative base, and `smoothstep` with its edges reversed, are undefined and differ between drivers.
 

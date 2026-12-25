@@ -18,3 +18,24 @@ export const sharp = (p, within = "") => eventually(async () => {
   const off = await p.evaluate((q) => [...document.querySelectorAll(`${q} canvas`)].map((c) => [c.width, c.height, c.offsetWidth * devicePixelRatio, c.offsetHeight * devicePixelRatio]).filter(([w, h, W, H]) => W && H && (Math.abs(w - W) > 1 || Math.abs(h - H) > 1)), within);
   assert.deepEqual(off, [], "canvas pixels, then the box they are stretched over");
 });
+
+/**
+ * Clicks `sel` again and again, before it has finished moving, and gives the largest share of the drawing that came or
+ * went in one frame. A part that starts over from a fixed place, not from what is on show, scores close to 1.
+ */
+export const jump = (p, sel, gaps) => p.evaluate(async ([q, waits]) => {
+  const el = document.querySelector(q), c = el.querySelector("canvas") ?? el.parentElement.querySelector("canvas");
+  const small = Object.assign(document.createElement("canvas"), { width: 60, height: 60 }).getContext("2d", { willReadFrequently: true });
+  const ink = () => {
+    small.clearRect(0, 0, 60, 60);
+    small.drawImage(c, 0, 0, 60, 60);
+    return small.getImageData(0, 0, 60, 60).data.reduce((sum, v, i) => (i % 4 === 3 ? sum + v : sum), 0);
+  };
+  const seen = [ink()];
+  let on = true;
+  const watch = () => { seen.push(ink()); if (on) requestAnimationFrame(watch); };
+  requestAnimationFrame(watch);
+  for (const ms of waits) { el.click(); await new Promise((r) => setTimeout(r, ms)); }
+  on = false;
+  return Math.max(...seen.slice(1).map((v, i) => Math.abs(v - seen[i]))) / (Math.max(...seen) - Math.min(...seen));
+}, [sel, gaps]);

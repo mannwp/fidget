@@ -41,17 +41,23 @@ export function WaxSeal({ label, checked, defaultChecked = false, onChange, mark
     (dt) => {
       if (was.current !== on) {
         was.current = on;
-        if (on) {
-          pool.current = { x: 0, v: 0 };
-          press.current = { x: 0, v: 0 };
-          [heat.current, split.current] = [1, 0];
-        } else split.current = pool.current.x > 0.5 ? 0.001 : 1;
+        if (on) heat.current = 1;
+        // Set wax breaks. Wax that has hardly been poured runs back.
+        else if (pool.current.x > 0.5) split.current = Math.max(split.current, 0.001);
       }
       if (calm()) [heat.current, split.current] = [0, on ? 0 : 1];
+      if (split.current > 0) {
+        // Ticked again while it breaks, the pieces are cleared away quickly and then the new wax is poured.
+        split.current = Math.min(1, split.current + dt * (on ? 5 : 2.1));
+        if (split.current < 1) return true;
+        pool.current = { x: 0, v: 0 };
+        press.current = { x: 0, v: 0 };
+        [heat.current, split.current] = [+on, 0];
+        return on;
+      }
       if (!on) {
-        split.current = Math.min(1, split.current + dt * 2.1);
-        if (split.current === 1) pool.current.x = press.current.x = 0;
-        return split.current < 1;
+        spring(press.current, 0, 260, 32, dt, 0.001);
+        return spring(pool.current, 0, 120, 22, dt, 0.001);
       }
       let moving = spring(pool.current, 1, 90, 17, dt, 0.001);
       // The signet comes down once there is enough wax to take it.
