@@ -218,6 +218,77 @@ jobs.push(["callbacks fire once each", async () => {
   assert.deepEqual(errors, []);
   await close();
 }]);
+jobs.push(["a parent that says no, and a form that is reset", async () => {
+  const { page: p, errors, close } = await open("/stage/refusals", { viewport: { width: 900, height: 3600 } });
+  const calls = (name) => p.evaluate((n) => globalThis.calls[n] ?? [], name);
+  /** Changes every part that takes a value, inside `at`. */
+  const change = async (at) => {
+    const el = (q) => p.locator(`${at} ${q}`).first();
+    await el("[aria-label=Lowest]").press("ArrowRight");
+    await el("textarea").press("End");
+    await p.keyboard.type("!");
+  };
+  await change("#no");
+  await p.locator("#no [aria-label='Next page']").press("Enter");
+  await p.locator("#no .fg-mag button").first().press("Enter");
+  await p.keyboard.press("ArrowDown");
+  await p.keyboard.press("Enter");
+  await p.locator("#no .fg-needle [type=checkbox]").press("Space");
+  const asked = await p.evaluate(() => Object.fromEntries(Object.entries(globalThis.calls).filter(([k]) => k !== "done")));
+  assert.deepEqual({ ...asked, order: asked.order?.map((l) => l.map((i) => i.id)) }, { range: [[21, 80]], note: ["Kept!"], page: [2], order: [["b", "a"]], filter: [["Dogs"]] }, "each asks once");
+  // And each still shows what the parent said.
+  const shows = () => p.evaluate(() => {
+    const q = (s) => document.querySelector(`#no ${s}`);
+    return [q("[aria-label=Lowest]").value, q("textarea").value, q("[aria-current=page]").textContent, q(".fg-mag li").textContent.includes("First"), q(".fg-needle [type=checkbox]").checked];
+  });
+  await eventually(async () => assert.deepEqual(await shows(), ["20", "Kept", "1", true, false]));
+
+  const sent = () => p.evaluate(() => [...new FormData(document.querySelector("#form"))].map(([k, v]) => `${k}=${v.slice(0, 8)}`).join("&"));
+  const first = await sent();
+  assert.equal(first, "range=20&range=80&note=Kept&small=3&small=8&sign=");
+  assert.match(await p.textContent("#form .fg-stress:nth-of-type(3) .fg-stress-top"), /3 – 8/, "shows what it sends");
+  await change("#form");
+  await p.locator("#form .fg-needle [type=checkbox]").press("Space");
+  await p.locator("#form .fg-sign input[type=text]").press("I");
+  await eventually(async () => assert.equal(await sent(), "range=21&range=80&note=Kept!&small=3&small=8&sign=data:ima"));
+  await p.locator("[type=reset]").press("Enter");
+  await eventually(async () => assert.equal(await sent(), first));
+  await eventually(async () => assert.equal(await p.textContent("#form .fg-needle [role=status]"), "All 1"));
+
+  await eventually(async () => assert.equal((await calls("done")).length, 1));
+  // Off screen nothing is drawn, and a key press still counts.
+  await p.setViewportSize({ width: 900, height: 300 });
+  await p.evaluate(() => scrollTo(0, 0));
+  await p.waitForTimeout(200);
+  await p.locator(".fg-stub button").evaluate((el) => { for (let i = 0; i < 3; i++) el.click(); });
+  await p.waitForTimeout(800);
+  assert.deepEqual([(await calls("done")).length, (await calls("ticket")).length], [1, 1], "only once");
+  assert.deepEqual(errors, []);
+  await close();
+}]);
+jobs.push(["a letter clicked twice, a new tape and new ink", async () => {
+  const { page: p, errors, close } = await open("/stage/refusals", { viewport: { width: 900, height: 3600 } });
+  const calls = (name) => p.evaluate((n) => globalThis.calls[n] ?? [], name);
+  await p.click("#open");
+  await eventually(async () => assert.equal(await p.locator(".fg-letter-panel").count() + !(await p.isVisible("#pay")), 0));
+  await p.dblclick("#pay");
+  await eventually(async () => assert.equal(await p.evaluate(() => document.querySelector("dialog").open), false));
+  assert.equal((await calls("pay")).length, 1, "a double click counts once");
+
+  const pad = await p.locator("#ink .fg-sign-pad").boundingBox();
+  await p.mouse.move(pad.x + 60, pad.y + 60);
+  await p.mouse.down();
+  await p.mouse.move(pad.x + 300, pad.y + 90, { steps: 20 });
+  await p.mouse.up();
+  await p.click(".fg-reel button");
+  await eventually(async () => assert.deepEqual(await calls("playing"), [true]));
+  await p.waitForTimeout(2500); // until the ink is dry
+  await p.click("#change");
+  await eventually(async () => assert.deepEqual([await calls("playing"), await p.getAttribute(".fg-reel button", "aria-label")], [[true, false], "Play"]));
+  await eventually(async () => assert.ok(await p.evaluate(() => { const c = document.querySelector("#ink canvas"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let [red, all] = [0, 0]; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) (all++, (red += d[i] > 150)); return all > 50 && red > all * 0.8; }), "dry ink takes the new colour"));
+  assert.deepEqual(errors, []);
+  await close();
+}]);
 jobs.push(["props that change later are drawn", async () => {
   const { page: p, close } = await open("/stage/checks", { viewport: { width: 900, height: 1500 }, reducedMotion: "reduce" });
   const look = () => p.evaluate(() => Object.fromEntries(["frost", "iron", "calendar"].map((id) => [id, document.querySelector(`#${id} canvas`).toDataURL()])));
@@ -323,7 +394,7 @@ jobs.push(["selected text shows on light and dark", async () => {
 jobs.push(["search words", () => {
   const { find, meant } = finder(catalog.map((p) => ({ slug: p.slug, type: p.type.toLowerCase(), ...wordsOf(p) })));
   const slugsFor = (q, type = "") => find(q, type).map((p) => p.slug);
-  for (const [q, slug] of Object.entries({ slider: "prism-slider", SLIDERS: "prism-slider", "dark mode": "eclipse-toggle", datepicker: "highlighter-calendar", spinner: "chladni-loader", password: "rope-password", "api key": "fogged-secret", dropdown: "membrane-menu", "check box": "wax-seal", wizard: "chroma-stepper", quantity: "barrier-stepper", graph: "harp-chart", upload: "frost-progress", Notifications: "vellum-toasts" }))
+  for (const [q, slug] of Object.entries({ slider: "prism-slider", SLIDERS: "prism-slider", "dark mode": "eclipse-toggle", datepicker: "highlighter-calendar", spinner: "chladni-loader", password: "rope-password", "api key": "fogged-secret", dropdown: "membrane-menu", "check box": "wax-seal", wizard: "chroma-stepper", quantity: "barrier-stepper", graph: "harp-chart", "progress bar": "frost-progress", upload: "frost-progress", modal: "folded-letter", pagination: "fore-edge", "date range": "highlighter-calendar", Notifications: "vellum-toasts" }))
     assert.ok(slugsFor(q).includes(slug), `"${q}" does not find ${slug}`);
   for (const p of catalog) assert.ok(slugsFor(p.name)[0] === p.slug && slugsFor(p.role).includes(p.slug), `${p.name} is not found by its name and role`);
   assert.equal(slugsFor("").length, catalog.length);
@@ -332,7 +403,7 @@ jobs.push(["search words", () => {
   assert.deepEqual(slugsFor("slider", "buttons"), []);
   for (const [q, word] of Object.entries({ swich: "switch", calender: "calendar", silder: "slider", siwtch: "switch", laoder: "loader", "progres bar": "", tosat: "toast", modal: "", tooltip: "", zzz: "", ab: "", slider: "" }))
     if (word || !find(q).length) assert.ok(meant(q) === word || (!word && find(meant(q)).length), `"${q}" suggests "${meant(q)}"`);
-  for (const q of ["modal", "tooltip", "dropdown", "accordion"]) assert.equal(meant(q), "", `"${q}" is a real word for something else`);
+  for (const q of ["modal", "tooltip", "dropdown", "accordion"]) assert.equal(meant(q), "", `"${q}" needs no correction`);
 }]);
 
 jobs.push(["help when a search finds nothing", async () => {
@@ -346,7 +417,7 @@ jobs.push(["help when a search finds nothing", async () => {
   await p.fill("#finder [name=q]", "slider");
   await p.click("#hint:has-text('other types')");
   assert.ok((await shown(p)).includes("prism-slider"));
-  await p.fill("#finder [name=q]", "modal");
+  await p.fill("#finder [name=q]", "chatbot");
   assert.ok(await p.isHidden("#hint"));
   await p.click(".try >> text=toast");
   assert.ok((await shown(p)).includes("vellum-toasts"));
@@ -574,10 +645,14 @@ if (process.argv[2]) jobs.splice(0, Infinity, ...jobs.filter(([name]) => name.in
 assert.ok(jobs.length, "no check has that name");
 const total = jobs.length;
 // Every page draws, so more pages than cores would starve the checks that watch the clock.
-await Promise.all(Array.from({ length: Math.min(6, availableParallelism()) }, async () => {
-  for (let job; (job = jobs.shift()); )
+const run = (list, pages) => Promise.all(Array.from({ length: pages }, async () => {
+  for (let job; (job = list.shift()); )
     try { await job[1](); passed++; } catch (e) { failures.push(`${job[0]}: ${e.message.split("\n").slice(0, 6).join(" ")} ${e.stack.match(/(parts|scripts)\/[^\s)]*(drive|test)\.mjs:\d+/)?.[0] ?? ""}`); }
 }));
+// The browser drops a move between pages when it is too busy, so that one waits until the rest are done.
+const last = jobs.filter(([name]) => name === "a part moves to its page and back");
+await run(jobs.filter((job) => !last.includes(job)), Math.min(6, availableParallelism()));
+await run(last, 1);
 await browser.close();
 await server.stop();
 console.log(`${passed} of ${total} passed`);
