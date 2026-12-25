@@ -32,8 +32,8 @@ let uploads = new WeakMap<Texture, { texture: WebGLTexture; version: number }>()
 
 // True when there is no graphics card to draw with, so the processor works out every pixel.
 let soft = false;
-/** When each canvas was last drawn, its usual time between frames, and how much of the detail it can afford while it moves. */
-const paces = new WeakMap<HTMLCanvasElement, { last: number; gap: number; detail: number; rest: number }>();
+/** When each canvas was last drawn, its usual time between frames, what it takes of that itself, and how much of the detail it can afford while it moves. */
+const paces = new WeakMap<HTMLCanvasElement, { last: number; gap: number; cost: number; detail: number; rest: number }>();
 
 function context() {
   if (gl === undefined) {
@@ -74,7 +74,7 @@ function compile(g: WebGL2RenderingContext, frag: string) {
  */
 export function shade(canvas: HTMLCanvasElement, frag: string, uniforms: Uniforms = {}, textures: Record<string, Texture> = {}) {
   let pace = paces.get(canvas);
-  if (!pace) paces.set(canvas, (pace = { last: -1e4, gap: 16, detail: 1, rest: 0 }));
+  if (!pace) paces.set(canvas, (pace = { last: -1e4, gap: 16, cost: 0, detail: 1, rest: 0 }));
   const now = performance.now();
   const gap = now - pace.last;
   pace.last = now;
@@ -87,12 +87,16 @@ export function shade(canvas: HTMLCanvasElement, frag: string, uniforms: Uniform
   // A little at a time, so the change is never seen. It has to come back while moving too: some parts never rest.
   // An even 30 frames a second is left alone, because browsers hold pages to that to save power.
   pace.gap += (gap - pace.gap) * 0.15;
-  if (pace.gap > 36) pace.detail = Math.max(0.6, pace.detail * 0.97);
-  else if (pace.gap < 20) pace.detail = Math.min(1, pace.detail * 1.005);
+  // But a part that takes most of a frame by itself is what holds the page to 30. A copy waits for the drawing, so the clock sees it.
+  if (pace.gap > 36 || pace.cost > 10) pace.detail = Math.max(0.6, pace.detail * 0.97);
+  else if (pace.gap < 20 && pace.cost < 6) pace.detail = Math.min(1, pace.detail * 1.005);
   const full = canvas.width * canvas.height;
   const detail = Math.max(0.6, Math.min(pace.detail, soft ? Math.sqrt(MOST / full) : 1));
   if (detail < 1) pace.rest = window.setTimeout(() => paint(canvas, frag, uniforms, textures, 1), 160 + pace.gap * 2);
-  return paint(canvas, frag, uniforms, textures, detail);
+  const done = paint(canvas, frag, uniforms, textures, detail);
+  // One long hiccup says little about the next frame, so it counts for 30 at most.
+  pace.cost += (Math.min(performance.now() - now, 30) - pace.cost) * 0.15;
+  return done;
 }
 
 /** How many pixels a moving frame may have when the processor draws them. */
@@ -110,9 +114,10 @@ function paint(canvas: HTMLCanvasElement, frag: string, uniforms: Uniforms, text
     canvas.height = ph;
   }
   const [vw, vh] = [Math.round(pw * detail), Math.round(ph * detail)];
-  if (g.canvas.width < pw || g.canvas.height < ph) {
-    g.canvas.width = Math.max(g.canvas.width, pw);
-    g.canvas.height = Math.max(g.canvas.height, ph);
+  // Browsers copy the whole shared canvas, however little of it is asked for, so it is always just as big as this part.
+  if (g.canvas.width !== vw || g.canvas.height !== vh) {
+    g.canvas.width = vw;
+    g.canvas.height = vh;
   }
   let p = programs.get(frag);
   if (!p) programs.set(frag, (p = compile(g, frag)));
@@ -151,6 +156,6 @@ function paint(canvas: HTMLCanvasElement, frag: string, uniforms: Uniforms, text
   g.clear(g.COLOR_BUFFER_BIT);
   g.drawArrays(g.TRIANGLES, 0, 3);
   flat.globalCompositeOperation = "copy";
-  flat.drawImage(g.canvas, 0, g.canvas.height - vh, vw, vh, 0, 0, pw, ph);
+  flat.drawImage(g.canvas, 0, 0, vw, vh, 0, 0, pw, ph);
   return true;
 }

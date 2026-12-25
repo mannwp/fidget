@@ -320,6 +320,20 @@ jobs.push(["a shader on a machine that falls behind, catches up and rests", asyn
   assert.equal(await wide(), full, "all of it while frames are on time");
   await frames(60, 33);
   assert.equal(await wide(), full, "and when the browser holds the page to 30 a second");
+  // Every drawing takes 14ms from here. Frames are still early enough, so only that can lower the detail.
+  await p.evaluate(() => {
+    const now = performance.now.bind(performance);
+    const { viewport } = WebGL2RenderingContext.prototype;
+    let spent = 0;
+    globalThis.each = 14;
+    performance.now = () => now() + spent;
+    WebGL2RenderingContext.prototype.viewport = function (...a) { spent += globalThis.each; viewport.apply(this, a); };
+  });
+  await frames(50, 16);
+  assert.ok(await wide() < full * 0.7, "less when drawing alone takes most of a frame");
+  await p.evaluate(() => { globalThis.each = 0; });
+  await frames(150, 16);
+  assert.equal(await wide(), full, "all of it once drawing is quick again");
   await frames(50, 60);
   assert.ok(await wide() < full * 0.7, "less when they are late");
   await frames(60, 60);
