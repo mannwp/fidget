@@ -1,7 +1,7 @@
 // Drives a demo with a real mouse and saves a contact sheet, so motion can be reviewed as stills.
 // usage: node scripts/film.mjs <slug...>   (dev server must be running)
 import { chromium } from "playwright";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { drives } from "./parts.mjs";
 const base = process.env.BASE ?? "http://localhost:4321";
@@ -16,7 +16,7 @@ await Promise.all(slugs.map(async (slug) => {
   await page.goto(`${base}/stage/${slug}`, { waitUntil: "networkidle" });
   await page.waitForTimeout(300);
   const dir = `.shots/${slug}`;
-  execFileSync("rm", ["-rf", dir]); mkdirSync(dir, { recursive: true });
+  rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true });
   let i = 0;
   const snap = async (ms = 0) => { if (ms) await page.waitForTimeout(ms); await page.screenshot({ path: `${dir}/${String(i++).padStart(2, "0")}.png` }); };
   await snap();
