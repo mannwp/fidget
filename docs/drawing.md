@@ -9,6 +9,10 @@ Most of these rules come from a fault that got past the tests.
 - `step` returns true only while something is still moving by an amount someone could see. A test for exact equality never sleeps.
 - Pointer handlers write to refs, not state. State for each move renders the whole part at pointer speed.
 
+## Turning elements
+
+- Give an element that rotates no `box-shadow`, no `border-radius` with `overflow:hidden`, and no `clip-path` at rest. Firefox makes the mask and the blur again for every frame, and nine such strips fell to 3 frames a second on a sharp screen. Paint shadows and round corners as gradients. The tests run in Chrome and do not notice.
+
 ## Canvas
 
 - Size 2D canvases with `fit` and shader canvases with `shade`. They handle pixel ratio, zoom and hidden boxes.
