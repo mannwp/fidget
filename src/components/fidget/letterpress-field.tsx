@@ -132,4 +132,5 @@ url("data:image/webp;base64,UklGRgYEAABXRUJQVlA4WAoAAAAgAAAAfwAAfwAASUNDUMgBAAAA
 .fg-press input::selection{background:#23211f26;color:#0000}
 @keyframes fg-press{0%{opacity:0;scale:1.22;translate:0 -5px}55%{opacity:1;scale:.975;translate:0 0}}
 @media (prefers-reduced-motion:reduce){.fg-press i{animation:none}}
+@media (forced-colors:active){.fg-press-sheet{outline:1px solid;outline-offset:-3px}.fg-press-sheet:focus-within{outline-width:3px}}
 `;

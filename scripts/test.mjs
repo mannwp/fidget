@@ -1,27 +1,40 @@
 // Behaviour checks against the production build. Run `pnpm test` (builds first).
 // Node reads the catalogue's TypeScript directly, which needs version 22.18 or newer.
 import { availableParallelism } from "node:os";
+import { stripVTControlCharacters } from "node:util";
 import { preview } from "astro";
-import { chromium } from "playwright";
 import { once } from "node:events";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
-import { eventually, sharp, jump } from "./help.mjs";
+import { chrome, eventually, sharp, stop, jump } from "./help.mjs";
 import { catalog, drives } from "./parts.mjs";
 import { finder, PAGE, wordsOf } from "../src/site/find.ts";
 import middleware, { wantsMarkdown } from "../middleware.ts";
 
+// The rules every part has to follow are checked before anything runs. Breaking one needs its message, not a stack.
+process.on("uncaughtException", (e) => stop(e.code === "ERR_ASSERTION" ? e.message : e.stack));
+const built = statSync("dist/index.html", { throwIfNoEntry: false })?.mtimeMs ?? stop("There is no build to test. `pnpm test` makes one first.");
+// The drive.mjs files are read from src, so changing one needs no build.
+const newer = ["src", "public"].flatMap((dir) => readdirSync(dir, { recursive: true }).map((file) => `${dir}/${file}`)).find((file) => !file.endsWith("drive.mjs") && statSync(file).isFile() && statSync(file).mtimeMs > built);
+if (newer) console.warn(`${newer} is newer than the build being tested. \`pnpm test\` builds first, also with a name after it.`);
+
 const server = await preview({ root: ".", logLevel: "error", server: { port: 4399 } });
 const base = `http://localhost:${server.port}`;
 const slugs = catalog.map((p) => p.slug);
-const browser = await chromium.launch({ channel: "chrome" });
+// Every page draws, so more pages than cores would starve the checks that watch the clock.
+const pages = Math.min(10, availableParallelism());
+// All pages of one Chrome are drawn by one process, and more than a few of them wait for each other there.
+const browsers = await Promise.all(Array.from({ length: Math.ceil(pages / 4) }, () => chrome()));
+let turn = 0;
+/** A window of its own, in each Chrome in turn. */
+const newContext = (options) => browsers[turn++ % browsers.length].newContext(options);
 const failures = [];
 let passed = 0;
 
 async function open(path, options = {}) {
-  const context = await browser.newContext({ viewport: { width: 1000, height: 760 }, permissions: ["clipboard-read", "clipboard-write"], ...options });
+  const context = await newContext({ viewport: { width: 1000, height: 760 }, permissions: ["clipboard-read", "clipboard-write"], ...options });
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
   const errors = [];
@@ -397,6 +410,14 @@ jobs.push(["a letter clicked twice, a new tape and new ink", async () => {
   await p.dblclick("#pay");
   await eventually(async () => assert.equal(await p.evaluate(() => document.querySelector("dialog").open), false));
   assert.equal((await calls("pay")).length, 1, "a double click counts once");
+  // Asked to close again while it folds up, it does not pass that on.
+  for (const [n, twice] of [[1, async () => { await p.keyboard.press("Escape"); await p.keyboard.press("Escape"); }], [2, () => p.mouse.dblclick(5, 5)]]) {
+    await p.click("#open");
+    await eventually(async () => assert.equal(await p.locator(".fg-letter-panel").count() + !(await p.isVisible("#pay")), 0));
+    await twice();
+    await eventually(async () => assert.equal(await p.evaluate(() => document.querySelector("dialog").open), false));
+    assert.equal((await calls("close")).length, n, "asks to be closed once");
+  }
 
   const pad = await p.locator("#ink .fg-sign-pad").boundingBox();
   await p.mouse.move(pad.x + 60, pad.y + 60);
@@ -462,7 +483,7 @@ for (const width of [360, 820, 1440])
   }]);
 
 jobs.push(["hero does not flash", async () => {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 850 } });
+  const context = await newContext({ viewport: { width: 1280, height: 850 } });
   const p = await context.newPage();
   // Looks right after every frame, at what that frame showed.
   await p.addInitScript(() => {
@@ -561,7 +582,7 @@ jobs.push(["copy button is clear of the code on a phone", async () => {
 }]);
 jobs.push(["code boxes have the slim scrollbar", async () => {
   // Playwright hides scrollbars unless told not to.
-  const shown = await chromium.launch({ channel: "chrome", ignoreDefaultArgs: ["--hide-scrollbars"] });
+  const shown = await chrome({ ignoreDefaultArgs: ["--hide-scrollbars"] });
   try {
     for (const [path, sel] of [["/", ".agents pre"], ["/c/prism-slider", "details pre"]]) {
       const p = await shown.newPage();
@@ -579,11 +600,11 @@ jobs.push(["code boxes have the slim scrollbar", async () => {
     await shown.close();
   }
 }]);
-jobs.push(["a part moves to its page and back", async () => {
-  // Playwright switches off the cache that the back button uses, and the way back needs it.
-  const kept = await chromium.launch({ channel: "chrome", ignoreDefaultArgs: ["--disable-back-forward-cache"] });
-  try {
-    for (const [path, row, names, reducedMotion, older] of [["/", ".tile", ["part", "sheet"], "no-preference"], ["/?view=list", "tr", ["sheet"], "no-preference"], ["/", ".tile", [], "reduce"], ["/", ".tile", [], "no-preference", true]]) {
+for (const [how, path, row, names, reducedMotion, older] of [["tiles", "/", ".tile", ["part", "sheet"], "no-preference"], ["list", "/?view=list", "tr", ["sheet"], "no-preference"], ["reduced motion", "/", ".tile", [], "reduce"], ["older browsers", "/", ".tile", [], "no-preference", true]])
+  jobs.push([`a part moves to its page and back (${how})`, async () => {
+    // Playwright switches off the cache that the back button uses, and the way back needs it.
+    const kept = await chrome({ ignoreDefaultArgs: ["--disable-back-forward-cache"] });
+    try {
       const context = await kept.newContext({ viewport: { width: 1200, height: 800 }, reducedMotion });
       const p = await context.newPage();
       const errors = [], moves = [];
@@ -624,12 +645,10 @@ jobs.push(["a part moves to its page and back", async () => {
         await arrives([], "other pages open as usual");
       }
       assert.deepEqual(errors, []);
-      await context.close();
+    } finally {
+      await kept.close();
     }
-  } finally {
-    await kept.close();
-  }
-}]);
+  }]);
 jobs.push(["markdown for agents at the same address", async () => {
   for (const [accept, yes] of [["text/markdown", true], ["text/markdown, text/html, */*", true], ["text/html;q=0.8, text/markdown;q=0.5", false], ["text/markdown;q=0", false], ["text/html,application/xhtml+xml,*/*;q=0.8", false], ["*/*", false], [null, false]])
     assert.equal(wantsMarkdown(accept), yes, String(accept));
@@ -708,7 +727,7 @@ jobs.push(["caption opens the page on a phone", async () => {
 }]);
 const crowd = async (width) => {
   // The same page with the sheet repeated ten times, the way the build would write it.
-  const context = await browser.newContext({ viewport: { width, height: 900 } });
+  const context = await newContext({ viewport: { width, height: 900 } });
   const p = await context.newPage();
   await p.route(`${base}/`, async (route) => {
     const res = await route.fetch();
@@ -743,6 +762,193 @@ const crowd = async (width) => {
 };
 // One after the other, because pages this long slow down whatever else is being tested.
 jobs.push(["finder with 200 components", async () => { for (const width of [1440, 1024, 390]) await crowd(width); }]);
+
+jobs.push(["values at the edge, and what the page adds", async () => {
+  const { page: p, errors, close } = await open("/stage/limits", { viewport: { width: 900, height: 4800 } });
+  const calls = (name) => p.evaluate((n) => globalThis.calls[n] ?? [], name);
+  const sent = () => p.evaluate(() => new URLSearchParams(new FormData(document.querySelector("#form"))).toString());
+  assert.equal(await sent(), "late=12%3A00&steps=09%3A00&held=Green", "a value it cannot hold is brought inside, and nothing unknown is sent");
+  await p.getByLabel("Long steps").press("End");
+  await eventually(async () => assert.match(await sent(), /steps=17%3A20/));
+  await p.evaluate(() => document.querySelector("#form").reset());
+  await p.waitForTimeout(100);
+  assert.deepEqual([await calls("time"), await calls("held"), await calls("level")], [[], [], []], "a reset asks nothing of a parent that holds the value");
+  await p.locator("[name=paint]").first().press("Space");
+  assert.deepEqual(await calls("paint"), ["Red"], "the first one can be chosen");
+  assert.equal(await p.evaluate(() => document.querySelector("textarea").checkValidity()), false, "too long without words for it");
+  for (const label of ["Code", "Password"]) assert.match(await p.getByLabel(label, { exact: true }).getAttribute("aria-describedby"), /^hint ./, `${label} keeps its own description`);
+  const minute = p.getByLabel("No step");
+  assert.equal(await minute.getAttribute("aria-valuetext"), "10:00", "no step is no trouble");
+  await minute.press("ArrowRight");
+  await p.locator(".fg-sundial-face", { has: minute }).click();
+  assert.ok((await calls("minute")).length > 1 && (await calls("minute")).every((t) => /^\d\d:\d\d$/.test(t)), `${await calls("minute")}`);
+  const between = p.getByLabel("Between");
+  assert.equal(await between.getAttribute("aria-valuetext"), `${await between.inputValue()} percent`, "says where it is");
+
+  const low = await p.locator("#range input").first().boundingBox(), bed = await p.locator("#range .fg-stress-bed").boundingBox();
+  await p.mouse.move(low.x + low.width / 2, low.y + low.height / 2);
+  await p.mouse.down();
+  await p.mouse.move(low.x + low.width / 2 + bed.width * 0.2, low.y + low.height / 2, { steps: 40 });
+  await p.mouse.up();
+  const steps = await calls("range");
+  assert.ok(steps.length > 0 && steps.length <= 3, `one call for each step: ${steps.length}`);
+
+  await p.locator("[role=tab]").first().press("ArrowRight");
+  await p.keyboard.press("ArrowRight");
+  assert.deepEqual(await calls("tab"), ["b", "c"], "goes on from the tab with the focus");
+  await p.click("text=One");
+  await p.click("text=Two");
+  assert.deepEqual(await calls("step"), [1], "the current step is no change");
+
+  // Confirmed for good, it draws nothing any more.
+  const once = p.locator("#once button");
+  await once.evaluate((el) => el.click());
+  await eventually(async () => assert.equal((await calls("crystal")).length, 1));
+  await p.evaluate(() => { const { viewport } = WebGL2RenderingContext.prototype; WebGL2RenderingContext.prototype.viewport = function (...a) { globalThis.drawn = (globalThis.drawn ?? 0) + 1; viewport.apply(this, a); }; });
+  const drawn = () => p.evaluate(() => globalThis.drawn ?? 0);
+  await eventually(async () => { const was = await drawn(); await p.waitForTimeout(300); assert.equal(await drawn(), was, "comes to rest"); });
+  // Voice control clicks once more while it says it is done. That must not confirm again when it is ready.
+  const again = p.locator("#again button");
+  await again.evaluate((el) => el.click());
+  await eventually(async () => assert.equal((await calls("again")).length, 1));
+  await again.evaluate((el) => el.click());
+  await eventually(async () => assert.equal(await again.locator("[role=status]").textContent(), ""));
+  await p.waitForTimeout(400);
+  assert.equal((await calls("again")).length, 1, "confirmed again by itself");
+
+  await p.click("#open");
+  await p.keyboard.press("Escape");
+  await p.waitForTimeout(100);
+  assert.deepEqual([(await calls("close")).length, await p.evaluate(() => document.activeElement.id)], [1, "open"], "a letter taken away gives the focus back");
+  assert.deepEqual(errors, []);
+  await close();
+}]);
+jobs.push(["a mark in wax is cut again when its font arrives", async () => {
+  const { page: p, close } = await open("/stage/limits", { viewport: { width: 900, height: 4800 }, reducedMotion: "reduce" });
+  let arrive;
+  const held = new Promise((r) => (arrive = r));
+  const font = readdirSync("dist/_astro").find((f) => /latin-wdth.*woff2$/.test(f));
+  await p.route("**/late.woff2", async (r) => { await held; await r.fulfill({ path: `dist/_astro/${font}` }); });
+  await p.route("**/stage/limits", async (r) => {
+    const res = await r.fetch();
+    await r.fulfill({ response: res, body: (await res.text()).replace("</head>", "<style>@font-face{font-family:Late;src:url(/late.woff2)}#marked{font-family:Late}</style></head>") });
+  });
+  await p.reload({ waitUntil: "commit" });
+  const look = () => p.evaluate(() => document.querySelector("#marked canvas").toDataURL());
+  await p.waitForFunction(() => Object.keys(document.querySelector("#marked label") ?? {}).some((k) => k.startsWith("__react")));
+  await p.locator("#marked input").press("Space");
+  await p.waitForSelector("#marked [data-live]");
+  // At rest, because a frame in between can be drawn with less detail.
+  const rest = async () => { const now = await look(); await p.waitForTimeout(300); assert.equal(await look(), now); return now; };
+  const before = await eventually(rest);
+  arrive();
+  await eventually(async () => assert.notEqual(await rest(), before));
+  await close();
+}]);
+jobs.push(["data that comes late, the last page and a menu with markup", async () => {
+  const { page: p, errors, close } = await open("/stage/limits", { viewport: { width: 900, height: 4800 } });
+  await p.click("#late");
+  await p.waitForSelector("#later .fg-knit canvas");
+  await sharp(p, "#later");
+  // Only the box around them gets narrower, so the window has nothing to say about it.
+  await p.evaluate(() => { document.querySelector("#later").style.width = "240px"; });
+  await p.waitForTimeout(300);
+  await sharp(p, "#later");
+
+  await p.locator("#book [aria-label='Next page']").press("Enter");
+  await eventually(async () => assert.equal(await p.textContent("#book [aria-current=page]"), "3"));
+  assert.equal(await p.evaluate(() => document.activeElement.ariaLabel), "Next page", "the last page keeps the focus");
+
+  await p.locator(".fg-memb").press("Enter");
+  assert.equal(await p.getByRole("menu", { name: "More choices" }).count(), 1, "named by its button");
+  await p.keyboard.press("Escape");
+
+  // Turned as far as it goes, it stops where the keyboard stops.
+  const k = await p.locator(".fg-moire", { has: p.getByLabel("By fifteen") }).boundingBox(), [x, y, r] = [k.x + k.width / 2, k.y + k.height / 2, k.width * 0.4];
+  await p.mouse.move(x, y - r);
+  await p.mouse.down();
+  for (let deg = 0; deg <= 170; deg += 10) await p.mouse.move(x + r * Math.sin(deg * Math.PI / 180), y - r * Math.cos(deg * Math.PI / 180));
+  await p.mouse.up();
+  assert.equal((await p.evaluate(() => globalThis.calls.fifteen ?? [])).at(-1), 90);
+  assert.deepEqual(errors, []);
+  await close();
+}]);
+jobs.push(["a search shows its results", async () => {
+  // On these screens the search bar starts near the bottom edge.
+  for (const [width, height, isMobile] of [[1440, 900, false], [390, 844, true]]) {
+    const { page: p, close } = await open("/", { viewport: { width, height }, isMobile, hasTouch: isMobile });
+    const top = () => p.evaluate(() => Math.round(document.querySelector("#finder").getBoundingClientRect().top));
+    assert.ok(await top() > height / 2, "starts below the hero");
+    await p.locator("#finder [name=q]").focus();
+    await p.keyboard.type("slider");
+    assert.ok(await top() < height / 4, "the results are on the screen");
+    await p.keyboard.press("Enter");
+    assert.equal(await p.evaluate(() => document.activeElement.name === "q"), !isMobile, "the search key puts the keyboard of a phone away");
+    await close();
+  }
+  // With the results already in sight nothing jumps.
+  const { page: p, close } = await open("/", { viewport: { width: 1440, height: 900 } });
+  await p.evaluate(() => scrollTo({ top: document.querySelector("#finder").offsetTop - 200, behavior: "instant" }));
+  const from = await p.evaluate(() => scrollY);
+  await p.locator("#finder [name=q]").focus();
+  await p.keyboard.type("s");
+  assert.equal(await p.evaluate(() => scrollY), from);
+  await p.fill("#finder [name=q]", "swich");
+  await p.locator("#hint").press("Enter");
+  assert.equal(await p.evaluate(() => document.activeElement.name), "q", "a suggestion chosen by keyboard does not lose your place");
+  await close();
+}]);
+jobs.push(["a demo that does not load says so", async () => {
+  const context = await newContext();
+  const p = await context.newPage();
+  // The demo is the one script on this page that only the demo needs.
+  await p.route(/(_astro\/demo\.|prism-slider\/demo)/, (r) => r.abort());
+  await p.goto(`${base}/c/prism-slider`);
+  await eventually(async () => assert.match(await p.innerText("#stage"), /did not load/));
+  assert.ok(await p.isVisible("text=npx shadcn"));
+  await context.close();
+}]);
+jobs.push(["a refused copy selects the text", async () => {
+  const { page: p, close } = await open("/c/prism-slider");
+  await p.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error("refused")); });
+  const picked = () => p.evaluate(() => getSelection().toString());
+  await p.click(".copy");
+  await eventually(async () => assert.match(await picked(), /^npx shadcn@latest add \S+prism-slider\.json$/));
+  await p.click("[aria-label='Copy example']");
+  await eventually(async () => assert.match(await picked(), /^import \{ PrismSlider \}/));
+  assert.equal(await p.textContent("#said"), "Couldn't copy");
+  await close();
+}]);
+jobs.push(["without scripts", async () => {
+  const context = await newContext({ javaScriptEnabled: false });
+  const p = await context.newPage();
+  await p.goto(`${base}/`);
+  assert.equal(await p.locator("#list tbody a:visible").count(), slugs.length, "every component can be opened");
+  assert.equal(await p.locator(":is(#finder,#more,#sheet,[data-copy]):visible").count(), 0, "nothing on show that does nothing");
+  await p.goto(`${base}/c/prism-slider`);
+  assert.ok(await p.isVisible("text=npx shadcn"));
+  await context.close();
+}]);
+jobs.push(["forced colours", async () => {
+  const { page: p, close } = await open("/?type=inputs", { forcedColors: "active" });
+  assert.equal(await p.locator(".marker").first().evaluate((el) => getComputedStyle(el).borderTopWidth), "1px", "the chosen type shows");
+  await p.goto(`${base}/stage/fan-deck`);
+  assert.match(await p.locator(".fg-fan-strip").first().evaluate((el) => getComputedStyle(el).backgroundImage), /rgb/, "the colours to choose from show");
+  // What is chosen, held or in focus keeps a line around it.
+  const line = (sel) => p.locator(sel).first().evaluate((el) => { const s = getComputedStyle(el); return s.outlineStyle === "none" ? "" : s.outlineWidth; });
+  await p.goto(`${base}/stage/iron-filings`);
+  assert.equal(await line(".fg-iron-magnet"), "2px");
+  await p.goto(`${base}/stage/letterpress-field`);
+  assert.equal(await line(".fg-press-sheet"), "1px");
+  await p.locator(".fg-press-sheet input").focus();
+  assert.equal(await line(".fg-press-sheet"), "3px");
+  await p.goto(`${base}/stage/magnet-list`);
+  await eventually(async () => {
+    if (!(await p.locator(".fg-mag li[data-held]").count())) await p.locator(".fg-mag li button").first().press("Space");
+    assert.equal(await line(".fg-mag li[data-held]"), "2px");
+  });
+  await close();
+}]);
 
 jobs.push(["links, registry and agent files", async () => {
   const text = async (path) => {
@@ -784,20 +990,36 @@ jobs.push(["links, registry and agent files", async () => {
   }
 }]);
 
-// `node scripts/test.mjs finder` runs only the checks with that in their name, against the last build.
-if (process.argv[2]) jobs.splice(0, Infinity, ...jobs.filter(([name]) => name.includes(process.argv[2])));
-assert.ok(jobs.length, "no check has that name");
-const total = jobs.length;
-// Every page draws, so more pages than cores would starve the checks that watch the clock.
-const run = (list, pages) => Promise.all(Array.from({ length: pages }, async () => {
+// `pnpm test finder wax-seal` runs only the checks with one of those in their name. `node scripts/test.mjs finder` does not build first.
+const names = process.argv.slice(2);
+const lost = names.filter((part) => !jobs.some(([name]) => name.includes(part)));
+if (lost.length) stop(`No check has "${lost.join('" or "')}" in its name. The checks of a part have its folder name, such as mercury-switch.`);
+if (names.length) jobs.splice(0, Infinity, ...jobs.filter(([name]) => names.some((part) => name.includes(part))));
+// The short ones go last, or a long one that starts late keeps everyone waiting.
+const short = ([name]) => / changes size$|^\/c\//.test(name);
+jobs.sort((a, b) => short(a) - short(b));
+
+const fail = (name, e) => {
+  failures.push(name);
+  const [at, file, line] = e.stack.match(/((?:src\/parts|scripts)\/[^\s)]*(?:drive|test)\.mjs):(\d+)/) ?? [];
+  const why = stripVTControlCharacters(e.message).split("\n").slice(0, 14).join("\n").slice(0, 1200).trim();
+  console.log(`\nFAILED ${name}\n  ${at ?? ""}\n${why.replace(/^(?=.)/gm, "    ")}`);
+  // GitHub shows this next to the line in the pull request.
+  if (process.env.GITHUB_ACTIONS && at) console.log(`::error file=${file},line=${line}::${`${name}: ${why}`.replaceAll("%", "%25").replaceAll("\n", "%0A")}`);
+};
+const run = (list, atOnce) => Promise.all(Array.from({ length: atOnce }, async () => {
   for (let job; (job = list.shift()); )
-    try { await job[1](); passed++; } catch (e) { failures.push(`${job[0]}: ${e.message.split("\n").slice(0, 6).join(" ")} ${e.stack.match(/(parts|scripts)\/[^\s)]*(drive|test)\.mjs:\d+/)?.[0] ?? ""}`); }
+    try { await job[1](); passed++; } catch (e) { fail(job[0], e); }
 }));
-// The browser drops a move between pages when it is too busy, so that one waits until the rest are done.
-const last = jobs.filter(([name]) => name === "a part moves to its page and back");
-await run(jobs.filter((job) => !last.includes(job)), Math.min(6, availableParallelism()));
+// The browser drops a move between pages when it is too busy, so those wait until the rest are done.
+const last = jobs.filter(([name]) => name.startsWith("a part moves to its page and back"));
+const total = jobs.length;
+await run(jobs.filter((job) => !last.includes(job)), pages);
 await run(last, 1);
-await browser.close();
+await Promise.all(browsers.map((browser) => browser.close()));
 await server.stop();
-console.log(`${passed} of ${total} passed`);
-if (failures.length) { console.log(failures.join("\n")); process.exit(1); }
+console.log(`${failures.length ? "\n" : ""}${passed} of ${total} passed`);
+if (failures.length) {
+  if (failures.length < 9) console.log(`To run only what failed: pnpm test ${failures.map((name) => `"${name}"`).join(" ")}`);
+  process.exit(1);
+}

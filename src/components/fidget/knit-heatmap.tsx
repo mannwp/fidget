@@ -137,7 +137,8 @@ export function KnitHeatmap({ label, start, values, yarn = ["#e9e2d3", "#efc3a0"
     const i = week * 7 + row - lead;
     setAt(row >= 0 && row < 7 && week >= 0 && week < weeks && i >= 0 && i < values.length ? i : null);
   };
-  if (!values.length) return null;
+  // The same box while the data is on its way, so that the loop has it to watch.
+  if (!values.length) return <div ref={root} role="img" aria-label={label} className={`fg-knit ${className ?? ""}`}><style href="fg-knit" precedence="fidget">{css}</style></div>;
   const says = (i: number) => `${day(i, { weekday: "short", day: "numeric", month: "short" })}: ${format(values[i] || 0)}`;
   const last = values.length - 1;
   // A month is named over its first full week, when there is room for the name.

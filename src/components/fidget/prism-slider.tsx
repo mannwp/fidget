@@ -1,6 +1,6 @@
 "use client";
 import { useRef } from "react";
-import { clamp, spring, useLoop, useValue, type Spring } from "@/lib/fidget";
+import { clamp, spring, useLoop, useReset, useValue, type Spring } from "@/lib/fidget";
 import { shade } from "@/lib/fidget-gl";
 
 export interface PrismSliderProps {
@@ -29,12 +29,14 @@ export function PrismSlider({ label, value, defaultValue = 50, onChange, min = 0
   const now = Number.isFinite(raw) ? clamp(raw, min, Math.max(min, max)) : min;
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const stop = step > 0 ? Math.min(max, min + Math.round((now - min) / step) * step) : now;
+  // The nearest value the input can hold, without the tail of nines that 0.1 steps end in.
+  const stop = step > 0 ? +(min + Math.min(Math.round((now - min) / step), Math.floor((max - min) / step + 1e-9)) * step).toFixed(8) : now;
   const at = (stop - min) / (max - min || 1);
   const x = useRef<Spring>({ x: at, v: 0 });
   const tilt = useRef<Spring>({ x: 0, v: 0 });
   const glow = useRef<Spring>({ x: 0, v: 0 });
   const held = useRef(false);
+  useReset(root, () => value === undefined && set(defaultValue));
 
   const wake = useLoop(
     root,
@@ -59,7 +61,7 @@ export function PrismSlider({ label, value, defaultValue = 50, onChange, min = 0
       <input
         type="range"
         aria-label={label}
-        aria-valuetext={format?.(now)}
+        aria-valuetext={format?.(stop)}
         min={min}
         max={max}
         step={step}

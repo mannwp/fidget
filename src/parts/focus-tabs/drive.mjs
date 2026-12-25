@@ -5,6 +5,9 @@ export const check = async (p) => {
   await key(p, "[role=tab][aria-selected=true]", "End");
   await eventually(async () => assert.match(await p.innerText("[role=tab][aria-selected=true]"), /Landscapes/));
   await eventually(async () => assert.match(await p.innerText("[role=tabpanel]:not([inert])"), /cotton paper/));
+  // Alt and an arrow go through the history. They are not for the tabs.
+  await p.evaluate(() => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", altKey: true, bubbles: true, cancelable: true })));
+  assert.match(await p.innerText("[role=tab][aria-selected=true]"), /Landscapes/);
 };
 
 export const pose = async (p) => { await p.click("[role=tab] >> nth=1"); await p.waitForTimeout(1200); };

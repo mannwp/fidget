@@ -42,7 +42,7 @@ export function TapeMeasure({ label, limit, value, defaultValue = "", onChange, 
   useReset(area, () => value === undefined && set(defaultValue));
 
   // Forms refuse to send it, as they do for any invalid field.
-  useEffect(() => area.current?.setCustomValidity(over ? text : ""), [over, text]);
+  useEffect(() => area.current?.setCustomValidity(over ? text || words(left) : ""), [over, text, left]);
   // Screen readers hear the count after a pause in the typing, not at every key.
   const before = useRef(now);
   useEffect(() => {

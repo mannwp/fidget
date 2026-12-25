@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { clamp, spring, useLoop, type Spring } from "@/lib/fidget";
 import { shade, type Texture } from "@/lib/fidget-gl";
 
@@ -58,6 +58,10 @@ export function LoupeZoom({ src, alt, ratio = 1.25, zoom = 2.5, size = 170, clas
       el.style.display = n > 0.004 ? "block" : "none";
       el.style.opacity = `${Math.min(1, n * 2.4)}`;
       el.style.transform = `translate(${at[0] - half}px,${at[1] - half}px)`;
+      // Cut off at the edge of the page, or a phone could scroll sideways to the rest of it.
+      // Inside a page with CSS zoom, the box and the page count in different pixels.
+      const b = box.getBoundingClientRect();
+      el.style.width = `${clamp((document.documentElement.clientWidth - b.left) / (b.width / w || 1) - at[0] + half, 0, half * 2)}px`;
       if (n <= 0.004) return;
       const img = map.current?.data as HTMLImageElement | undefined;
       const r = img ? img.naturalWidth / img.naturalHeight / ratio : 1;
@@ -65,8 +69,11 @@ export function LoupeZoom({ src, alt, ratio = 1.25, zoom = 2.5, size = 170, clas
       const drawn = !!map.current && shade(c, FRAG, { at: [at[0], at[1]], sheet: [w, h], crop: [Math.min(1, 1 / r), Math.min(1, r)], zoom: 1 + (Math.max(1, zoom) - 1) * n, near: n, rad: size / 2 }, { photo: map.current });
       el.toggleAttribute("data-flat", !drawn);
       if (!drawn) {
-        el.style.backgroundSize = `${w * zoom}px ${h * zoom}px`;
-        el.style.backgroundPosition = `${half - at[0] * zoom}px ${half - at[1] * zoom}px`;
+        // Cropped the way the picture under it is.
+        const { naturalWidth: nw, naturalHeight: nh } = box.querySelector("img")!;
+        const k = Math.max(w / nw, h / nh) * zoom || 0;
+        el.style.backgroundSize = `${nw * k}px ${nh * k}px`;
+        el.style.backgroundPosition = `${half - at[0] * zoom - (nw * k - w * zoom) / 2}px ${half - at[1] * zoom - (nh * k - h * zoom) / 2}px`;
       }
     },
   );
@@ -100,7 +107,7 @@ export function LoupeZoom({ src, alt, ratio = 1.25, zoom = 2.5, size = 170, clas
     <div ref={root} className={`fg-loupe ${className ?? ""}`} style={{ aspectRatio: ratio }}>
       <style href="fg-loupe" precedence="fidget">{css}</style>
       <img src={src} alt={alt} draggable={false} />
-      <div ref={lens} className="fg-loupe-lens" aria-hidden="true" style={{ width: size + RIM * 2, height: size + RIM * 2, backgroundImage: `url("${src}")` }}>
+      <div ref={lens} className="fg-loupe-lens" aria-hidden="true" style={{ width: size + RIM * 2, height: size + RIM * 2, backgroundImage: `url("${src}")`, "--fg-loupe-r": `${size / 2 + RIM}px` } as CSSProperties}>
         <canvas ref={canvas} />
       </div>
       <button
@@ -184,10 +191,10 @@ void main(){
 const css = `
 .fg-loupe{position:relative;width:440px;max-width:100%;isolation:isolate}
 .fg-loupe img{display:block;width:100%;height:100%;border-radius:4px;object-fit:cover}
-.fg-loupe-lens{position:absolute;top:0;left:0;display:none;pointer-events:none;background-repeat:no-repeat;clip-path:circle(50%)}
+.fg-loupe-lens{position:absolute;top:0;left:0;display:none;pointer-events:none;background-repeat:no-repeat;overflow:clip;clip-path:circle(var(--fg-loupe-r) at var(--fg-loupe-r) var(--fg-loupe-r))}
 .fg-loupe-lens:not([data-flat]){background-image:none!important}
-.fg-loupe-lens[data-flat]{clip-path:circle(calc(50% - 24px))}
-.fg-loupe canvas{position:absolute;inset:0;width:100%;height:100%}
+.fg-loupe-lens[data-flat]{clip-path:circle(calc(var(--fg-loupe-r) - 24px) at var(--fg-loupe-r) var(--fg-loupe-r))}
+.fg-loupe canvas{position:absolute;top:0;left:0;width:calc(var(--fg-loupe-r)*2);height:calc(var(--fg-loupe-r)*2)}
 .fg-loupe button{appearance:none;position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;border-radius:4px;background:none;cursor:zoom-in;-webkit-tap-highlight-color:transparent}
 /* Until the glass is down a finger scrolls the page as usual. */
 .fg-loupe button[aria-pressed=true]{cursor:zoom-out;touch-action:none}

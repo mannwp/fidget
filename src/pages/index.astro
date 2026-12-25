@@ -44,6 +44,8 @@ const schema = {
 };
 ---
 <Base markdown="/index.md" title={title} description={description} path="/" image="/og/index.png" schema={schema}>
+  {/* Search, filters and "Show more" need scripts. The list has every component and works without. */}
+  <noscript slot="head"><style is:inline>.filings,#finder,#sheet,#more{display:none!important}#list{display:block!important}</style></noscript>
   <section class="hero">
     <Filings client:load />
     <div class="say">

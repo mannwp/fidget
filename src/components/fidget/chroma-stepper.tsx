@@ -46,7 +46,7 @@ export function ChromaStepper({ steps, current, onChange, label = "Progress", cl
               aria-current={i === now ? "step" : undefined}
               aria-label={`${step}, step ${i + 1} of ${n}${i < now ? ", done" : ""}`}
               data-done={i < now || undefined}
-              onClick={() => onChange?.(i)}
+              onClick={() => i !== now && onChange?.(i)}
             >
               {step}
             </button>

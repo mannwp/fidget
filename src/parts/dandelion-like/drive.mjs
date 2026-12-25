@@ -4,6 +4,7 @@ import { attr, eventually, jump, key } from "../../../scripts/help.mjs";
 export const check = async (p) => {
   const is = (on, n) => eventually(async () => assert.deepEqual([await attr(p, ".fg-dandy", "aria-pressed"), await p.innerText(".fg-dandy span")], [on, n]));
   await is("false", "128");
+  assert.equal(await p.evaluate(() => document.getElementById(document.querySelector(".fg-dandy").getAttribute("aria-describedby")).textContent), "128", "the number is read out too");
   await key(p, ".fg-dandy", "Space");
   await is("true", "129");
   await key(p, ".fg-dandy", "Enter");

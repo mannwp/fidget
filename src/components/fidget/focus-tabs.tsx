@@ -59,8 +59,10 @@ export function FocusTabs({ label, tabs, value, defaultValue, onChange, classNam
 
   const keys = (e: KeyboardEvent) => {
     const ahead = getComputedStyle(e.currentTarget).direction === "rtl" ? -1 : 1;
-    const to = { ArrowRight: at + ahead, ArrowLeft: at - ahead, Home: 0, End: tabs.length - 1 }[e.key];
-    if (to === undefined) return;
+    // From the tab with the focus, which is not the chosen one when the parent said no.
+    const from = marks.current.indexOf(e.target as HTMLButtonElement);
+    const to = { ArrowRight: from + ahead, ArrowLeft: from - ahead, Home: 0, End: tabs.length - 1 }[e.key];
+    if (to === undefined || e.altKey || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
     peek.current = null;
     const next = (to + tabs.length) % tabs.length;

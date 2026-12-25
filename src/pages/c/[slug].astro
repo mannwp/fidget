@@ -6,7 +6,7 @@ import Icon from "@/site/Icon.astro";
 import CopyMark from "@/site/CopyMark.astro";
 import type { Part } from "@/data/catalog";
 import { licence } from "@/data/details";
-import { addCommand, catalog, demoOf, filesOf, keycaps, nativeOf, promptFor, propsOf, site, sizeOf, typesOf } from "@/data/source";
+import { addCommand, catalog, demoOf, filesOf, keycaps, nativeOf, promptFor, propsOf, sharedOf, site, sizeOf, typesOf } from "@/data/source";
 
 export const getStaticPaths = () => catalog.map((p) => ({ params: { slug: p.slug }, props: { p } }));
 const { p } = Astro.props as { p: Part };
@@ -49,7 +49,7 @@ const theme = "github-light-high-contrast";
         <div><Icon name="swap" /><dt>Replaces</dt><dd>{p.role}</dd></div>
         <div><Icon name={p.type.toLowerCase()} /><dt>Type</dt><dd><a href={`/?type=${p.type.toLowerCase()}#parts`}>{p.type}</a></dd></div>
         <div><Icon name="keys" /><dt>Keyboard</dt><dd set:html={keycaps(p.keys)} /></div>
-        <div><Icon name="size" /><dt>Size</dt><dd>{sizeOf(p.slug)} kB, no dependencies</dd></div>
+        <div><Icon name="size" /><dt>Size</dt><dd>{sizeOf(p.slug)} kB{filesOf(p.slug).length > 1 && `, plus ${sharedOf(p.slug)} kB of shared files`}</dd></div>
         {licence.name && <div><Icon name="page" /><dt>Licence</dt><dd>{licence.url ? <a href={licence.url}>{licence.name}</a> : licence.name}</dd></div>}
         <div><Icon name="page" /><dt>For agents</dt><dd><a href={`${path}.md`}>This page as markdown</a></dd></div>
       </dl>
@@ -59,6 +59,7 @@ const theme = "github-light-high-contrast";
       <section>
         <h2>Install</h2>
         <button type="button" class="copy" data-copy={addCommand(p.slug)}><span class="sr">Copy </span><code>{addCommand(p.slug)}</code><CopyMark /></button>
+        <p>It needs React 19 and no other packages. The command also needs a project with shadcn set up, which uses Tailwind. The component uses neither, so you can also copy what is under <a href="#source">Source</a> by hand. Imports start with <code>@/</code>, which stands for the folder that holds <code>components</code> and <code>lib</code>.</p>
         <p>Or hand it to your agent:</p>
         <button type="button" class="copy long" data-copy={promptFor(p)}><span class="sr">Copy </span><code>{promptFor(p)}</code><CopyMark /></button>
       </section>
@@ -90,7 +91,7 @@ const theme = "github-light-high-contrast";
       </section>
 
       <section>
-        <h2>Source</h2>
+        <h2 id="source">Source</h2>
         <p>Everything it needs. With reduced motion on, changes land without the animation, and nothing runs while it is idle or off screen.</p>
         {filesOf(p.slug).map(({ path: name, content: code }) => (
           <details>
@@ -128,6 +129,7 @@ const theme = "github-light-high-contrast";
   .long code{white-space:normal;overflow-wrap:anywhere;line-height:1.55}
   summary code{font-weight:500}
   section h2{font-size:24px;font-weight:600;letter-spacing:-.02em}
+  section>p code{font-size:15px}
   .props>div{display:grid;grid-template-columns:minmax(120px,2fr) 4fr 5fr;gap:6px 20px;padding:13px 0;border-top:1px solid var(--line);font-size:16px}
   .props code{font-size:14px;overflow-wrap:anywhere}
   .name{font-weight:650}

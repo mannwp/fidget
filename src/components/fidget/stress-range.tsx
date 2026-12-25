@@ -75,7 +75,9 @@ export function StressRange({ label, min = 0, max = 100, step = 1, value, defaul
 
   const move = (side: 0 | 1, to: number) => {
     const n = snap(to);
-    set(side ? [low, Math.max(low, n)] : [Math.min(high, n), high]);
+    const next: [number, number] = side ? [low, Math.max(low, n)] : [Math.min(high, n), high];
+    // A new pair with the same numbers would count as a change.
+    set(next[0] === low && next[1] === high ? now : next);
   };
   /** A focus given by script counts as a keyboard one, so the pointer leaves a mark that hides the ring. */
   const take = (side: 0 | 1) => {

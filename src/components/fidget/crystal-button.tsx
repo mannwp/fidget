@@ -42,6 +42,8 @@ export function CrystalButton({ children, done = "Done", onConfirm, seconds = 1.
       const f = finger.current;
       time.current += dt;
       const holding = f.held && !live.current.sent;
+      // Confirmed for good, its colours come to rest. Otherwise they would drift for ever.
+      const still = calm() || !reset;
       progress.current = clamp(progress.current + (holding ? dt / seconds : -dt * 1.6), 0, 1);
       if (progress.current >= 1 && !live.current.sent) {
         live.current.sent = true;
@@ -59,7 +61,7 @@ export function CrystalButton({ children, done = "Done", onConfirm, seconds = 1.
           const c = now[i];
           const around = now[y ? i - W : i] + now[y < H - 1 ? i + W : i] + now[x ? i - 1 : i] + now[x < W - 1 ? i + 1 : i] - 4 * c;
           const d2 = ((x - f.x) * (x - f.x)) / (reach * reach) + ((y - f.y) * (y - f.y)) / Math.max(20, reach * reach * 0.25);
-          const target = live.current.sent ? 0.6 + 0.13 * Math.sin(x * 0.07 - (calm() ? 0 : time.current) * 1.1 + y * 0.05) : power * Math.exp(-d2);
+          const target = live.current.sent ? 0.6 + 0.13 * Math.sin(x * 0.07 - (still ? 0 : time.current) * 1.1 + y * 0.05) : power * Math.exp(-d2);
           let v = c + around * spread;
           if (target > v) v += (target - v) * clamp(dt * (holding || live.current.sent ? 5.5 : 7), 0, 1);
           else v -= v * dt * 0.95;
@@ -69,7 +71,7 @@ export function CrystalButton({ children, done = "Done", onConfirm, seconds = 1.
       heat.current = { now: next, next: now };
       tex.current.data = next;
       tex.current.version++;
-      if (live.current.sent && calm()) return progress.current > 0;
+      if (live.current.sent && still) return progress.current > 0;
       return warm / (W * H) > 0.004 || f.near || holding;
     },
     () => {
@@ -134,9 +136,10 @@ export function CrystalButton({ children, done = "Done", onConfirm, seconds = 1.
       }}
       onClick={(e) => {
         // Voice control and other helpers click without holding. The hold then runs by itself, and another click stops it.
+        // A click while it says it is done must not start the next one.
         if (e.detail) return;
         Object.assign(finger.current, { x: W / 2, y: H / 2 });
-        hold(!finger.current.held);
+        hold(!finger.current.held && !live.current.sent);
       }}
       onBlur={() => hold(false)}
       onContextMenu={(e) => e.preventDefault()}

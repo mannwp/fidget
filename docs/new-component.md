@@ -17,11 +17,11 @@
 
    `src/parts/mercury-switch/` is the shortest complete example. Done when `pnpm check` is clean and the tile shows on the landing page.
 
-4. **Film it and look.** `node scripts/film.mjs <slug>`, then open the sheet. Look at the first frame, the moment of change, both extremes and 390 px wide. A landing page tile can be as narrow as 340 px and has about 400 px of height for the demo, or 150 px with `small`. Done when each frame looks intended with nothing left to fix.
+4. **Film it and look.** With `pnpm dev` running, `pnpm film <slug>`, then open `.shots/<slug>.png`. Look at the first frame, the moment of change, both extremes and 390 px wide. A landing page tile can be as narrow as 340 px and has about 400 px of height for the demo, or 150 px with `small`. Done when each frame looks intended with nothing left to fix.
 
-5. **Draw its pictures:** `pnpm og <slug>`. Without the name it redraws every part's, which would clash with other branches.
+5. **Draw its pictures:** `pnpm og <slug>`, also with `pnpm dev` running. Without the name it redraws every part's, which would clash with other branches.
 
-6. **Run `pnpm test`.** Done when every check passes, including the ones that were there before.
+6. **Run `pnpm test`.** `pnpm test <slug>` is quicker while you work. Done when every check passes, including the ones that were there before.
 
 ## Removing or renaming
 

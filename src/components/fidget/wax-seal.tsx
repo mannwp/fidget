@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useRef, type InputHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, type InputHTMLAttributes, type ReactNode } from "react";
 import { calm, clamp, spring, useLoop, useReset, useValue, type Spring } from "@/lib/fidget";
 import { shade, type Texture } from "@/lib/fidget-gl";
 
@@ -36,7 +36,7 @@ export function WaxSeal({ label, checked, defaultChecked = false, onChange, mark
   const color = useMemo(() => [1, 3, 5].map((i) => parseInt(wax.slice(i, i + 2), 16) / 255), [wax]);
   const signet = useRef<{ mark?: string; map: Texture } | null>(null);
 
-  useLoop(
+  const wake = useLoop(
     root,
     (dt) => {
       if (was.current !== on) {
@@ -73,6 +73,16 @@ export function WaxSeal({ label, checked, defaultChecked = false, onChange, mark
       c.parentElement!.toggleAttribute("data-live", drawn);
     },
   );
+
+  useEffect(() => {
+    if (!mark) return;
+    // Letters cut before the page font arrived have to be cut again.
+    const again = () => {
+      signet.current = null;
+      wake();
+    };
+    document.fonts.load(`600 99px ${getComputedStyle(canvas.current!).fontFamily}`, mark).then(again, () => {});
+  }, [mark, wake]);
 
   return (
     <label ref={root} className={`fg-seal ${className ?? ""}`} style={style}>

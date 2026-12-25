@@ -111,7 +111,7 @@ const css = `
 .fg-dark{position:relative;display:block;width:100%;overflow:hidden;background:#3a0a06;color:#f3dcd4;border-radius:3px}
 .fg-dark img,.fg-dark canvas{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover}
 .fg-dark canvas{transition:opacity .5s}
-@media (scripting:enabled) and (prefers-reduced-motion:no-preference){.fg-dark[data-state=bath] img{visibility:hidden}}
+@media (scripting:enabled) and (prefers-reduced-motion:no-preference){.fg-dark[data-state=bath] img{opacity:0}}
 .fg-dark[data-state=done] canvas{opacity:0}
 @media (prefers-reduced-motion:reduce){.fg-dark canvas{display:none}}
 @media (scripting:none){.fg-dark canvas{display:none}}

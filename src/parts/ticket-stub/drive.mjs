@@ -6,6 +6,8 @@ const status = (p) => p.textContent(".fg-stub [role=status]");
 const pull = async (p, by, steps = 12) => { const b = await mid(p, STUB); await p.mouse.move(b.x, b.t + 30); await p.mouse.down(); await p.mouse.move(b.x + by, b.t + 30, { steps }); };
 
 export const check = async (p) => {
+  const over = await p.locator(".fg-stub [data-strip]").evaluateAll((all) => all.slice(1).map((el, i) => all[i].getBoundingClientRect().bottom - el.getBoundingClientRect().top));
+  assert.ok(Math.min(...over) > 0.5, "strips that only touch leave a line through the words");
   await p.click(STUB);
   await pull(p, 60);
   await p.waitForTimeout(200);

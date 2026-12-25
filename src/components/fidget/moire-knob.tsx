@@ -40,7 +40,7 @@ export function MoireKnob({ label, value, defaultValue, onChange, min = 0, max =
   const canvas = useRef<HTMLCanvasElement>(null);
   const beam = useRef<Spring>({ x: share, v: 0 });
   const drag = useRef<{ angle: number; share: number } | null>(null);
-  useReset(root, () => set(start));
+  useReset(root, () => value === undefined && set(start));
 
   useLoop(
     root,
@@ -56,8 +56,9 @@ export function MoireKnob({ label, value, defaultValue, onChange, min = 0, max =
     return (Math.atan2(e.clientX - b.left - b.width / 2, b.top + b.height / 2 - e.clientY) * 180) / Math.PI;
   };
   const go = (to: number) => {
-    const v = min + Math.round((clamp(to, 0, 1) * (max - min)) / step) * step;
-    set(+clamp(v, min, max).toFixed(8));
+    // The last step may stop short of the highest value, as it does by keyboard.
+    const steps = Math.min(Math.round((clamp(to, 0, 1) * (max - min)) / step), Math.floor((max - min) / step + 1e-9));
+    set(+(min + steps * step).toFixed(8));
   };
   return (
     <div
@@ -67,6 +68,7 @@ export function MoireKnob({ label, value, defaultValue, onChange, min = 0, max =
       data-disabled={disabled || undefined}
       onPointerDown={(e) => {
         if (disabled || e.button || !e.isPrimary) return;
+        e.preventDefault(); // Someone who has the knob in focus can go on with the keys.
         e.currentTarget.setPointerCapture(e.pointerId);
         const a = angle(e);
         // On the lines the beam comes to the pointer. In the middle it stays, and turning moves it from there.
@@ -85,8 +87,8 @@ export function MoireKnob({ label, value, defaultValue, onChange, min = 0, max =
         d.angle = a;
         go(d.share);
       }}
-      onPointerUp={() => (drag.current = null)}
-      onPointerCancel={() => (drag.current = null)}
+      onPointerUp={(e) => e.isPrimary && (drag.current = null)}
+      onPointerCancel={(e) => e.isPrimary && (drag.current = null)}
     >
       <style href="fg-moire" precedence="fidget">{css}</style>
       <canvas ref={canvas} aria-hidden="true" />

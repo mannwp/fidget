@@ -154,8 +154,9 @@ export function TicketStub({ children, action, done = "Used", onConfirm, paper =
             <path data-card="" d={WHOLE} style={{ fill: `url(#${id})` }} />
             {Array.from({ length: TEETH }, (_, i) => <path key={i} data-tooth={i} data-side="" d={line(tooth(i, -0.1))} style={{ opacity: 0 }} />)}
           </svg>
+          {/* Each strip reaches a pixel into the next. Without it a line runs through the words when the ticket sits between two pixels. */}
           {Array.from({ length: TEETH }, (_, i) => (
-            <div key={i} data-strip="" style={{ top: i * GAP, height: GAP }}>
+            <div key={i} data-strip="" style={{ top: i * GAP, height: GAP + 1 }}>
               <div style={{ top: -i * GAP }}>{action}</div>
             </div>
           ))}

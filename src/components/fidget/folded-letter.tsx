@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { calm, clamp, spring, useLoop, type Spring } from "@/lib/fidget";
 
 export interface FoldedLetterProps {
@@ -128,6 +128,12 @@ export function FoldedLetter({ open, onClose, title, children, closeLabel = "Clo
     }
   });
 
+  // Taken off the page while it is open, it still returns the focus.
+  useLayoutEffect(() => {
+    const d = box.current!;
+    return () => d.close();
+  }, []);
+
   return (
     <dialog
       ref={box}
@@ -136,7 +142,8 @@ export function FoldedLetter({ open, onClose, title, children, closeLabel = "Clo
       onCancel={(e) => {
         if (e.target !== e.currentTarget) return;
         e.preventDefault();
-        onClose();
+        // While it folds up it has been asked already.
+        if (open) onClose();
       }}
       onClose={(e) => {
         // The browser can close it on its own, such as on a second Escape. The page still decides. This also comes late, when it may be open again.
@@ -146,7 +153,7 @@ export function FoldedLetter({ open, onClose, title, children, closeLabel = "Clo
         again((n) => n + 1);
       }}
       onPointerDown={(e) => (pressed.current = e.target === e.currentTarget)}
-      onClick={(e) => e.target === e.currentTarget && pressed.current && onClose()}
+      onClick={(e) => open && e.target === e.currentTarget && pressed.current && onClose()}
     >
       <style href="fg-letter" precedence="fidget">{css}</style>
       <div ref={stack} className="fg-letter-stack">

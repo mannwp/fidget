@@ -14,11 +14,11 @@ React components that behave like real materials, and the site that documents th
 
 ## Checking your work
 
-`pnpm check` for types, then `pnpm test`: a production build and every behaviour check in the installed Chrome, about half a minute. `node scripts/test.mjs <part of a name>` reruns some checks against the last build.
+`pnpm check` for types, then `pnpm test`: a production build and every behaviour check in the installed Chrome, about a minute. `pnpm test <part of a name>...` builds and runs only those checks. `node scripts/test.mjs <part of a name>...` skips the build, which is enough after changing only a `drive.mjs`.
 
 Run `pnpm og` and `pnpm test` one after the other. Together they load the machine enough to make a timing check fail.
 
-A part that only passes its tests is half checked. Look at it: `node scripts/film.mjs <slug>` plays it with a real mouse and saves a contact sheet to `.shots/<slug>.png` (dev server running).
+A part that only passes its tests is half checked. Look at it: `pnpm film <slug>` plays it with a real mouse and saves a contact sheet to `.shots/<slug>.png` (dev server running; set `BASE` if it is not on port 4321).
 
 ## Read first
 

@@ -100,8 +100,8 @@ export function NeedleFilter({ label, filters, items, value, defaultValue = NONE
 const css = `
 .fg-needle{position:relative;width:440px;max-width:100%;color:#1a1b1e;font-size:16px;line-height:1.3}
 .fg-needle fieldset{display:grid;grid-template-columns:repeat(var(--fg-needle-n),minmax(0,1fr));align-items:end;margin:0;padding:0;border:0}
-.fg-needle legend{padding:0 0 12px;font-size:20px;font-weight:600;letter-spacing:-.015em}
-.fg-needle p{position:absolute;top:3px;right:0;margin:0;font-size:15px;font-variant-numeric:tabular-nums;opacity:.72}
+.fg-needle legend{padding:0;padding-block-end:12px;padding-inline-end:76px;font-size:20px;font-weight:600;letter-spacing:-.015em}
+.fg-needle p{position:absolute;top:3px;inset-inline-end:0;margin:0;font-size:15px;font-variant-numeric:tabular-nums;opacity:.72}
 .fg-needle label{position:relative;display:grid;justify-items:center;gap:8px;min-height:44px;padding-bottom:16px;font-size:15px;text-align:center;overflow-wrap:anywhere;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .fg-needle input{appearance:none;box-sizing:border-box;width:20px;height:20px;margin:0;border:1.5px solid #1a1b1ea6;border-radius:50%;background:#fff;cursor:inherit;transition:background-color .15s,border-color .15s,translate .2s cubic-bezier(.23,1,.32,1)}
 .fg-needle input:checked{translate:0 5px;border-color:#17181b;background:#17181b}
@@ -137,4 +137,5 @@ const css = `
 .fg-needle small{flex:none;font-size:14px;opacity:.74}
 .fg-needle-tags{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media (prefers-reduced-motion:reduce){.fg-needle :is(li,i,input,.fg-needle-text,.fg-needle-holes>span)::after,.fg-needle :is(li,i,input,.fg-needle-text){transition:none!important;animation:none!important}}
+@media (forced-colors:active){.fg-needle input:checked{background:Highlight}}
 `;

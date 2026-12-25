@@ -4,6 +4,9 @@ import { eventually, key } from "../../../scripts/help.mjs";
 export const check = async (p) => {
   await p.click("text=Charge card");
   await p.waitForSelector("[role=alert]:has-text('Card declined')");
+  await p.click("text=Invite Mira");
+  await key(p, "[aria-label='Dismiss: Mira joined the project']", "Enter");
+  assert.equal(await p.evaluate(() => document.activeElement.ariaLabel), "Dismiss: Card declined", "the focus moves on to the next sheet");
   await key(p, "[aria-label='Dismiss: Card declined']", "Enter");
   await eventually(async () => assert.equal(await p.locator("[role=alert]").count(), 0));
   // A message waits while the tab is in the background, then leaves by itself.

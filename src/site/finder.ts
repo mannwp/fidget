@@ -97,10 +97,16 @@ if (fresh && location.hash === "#parts") {
 form.addEventListener("input", () => {
   room = PAGE;
   arrive(apply());
-  // Results start at the top of the sheet, wherever the reader had got to.
-  if (form.getBoundingClientRect().top <= 0) $("parts").scrollIntoView();
+  // Results start at the top of the sheet, wherever the reader had got to. Below the hero the bar can be the last thing
+  // on the screen, and then nothing would seem to happen.
+  const { top } = form.getBoundingClientRect();
+  if (top <= 0 || top > innerHeight / 2) $("parts").scrollIntoView();
 });
-form.addEventListener("submit", (e) => e.preventDefault());
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  // The search key on a phone puts the keyboard away, which would cover the results.
+  if (matchMedia("(pointer:coarse)").matches) search.blur();
+});
 $("wipe").addEventListener("click", () => {
   search.value = "";
   search.dispatchEvent(new Event("input", { bubbles: true }));
@@ -112,6 +118,8 @@ $("none").addEventListener("click", (e) => {
   form.querySelector<HTMLInputElement>("[name=type][value='']")!.checked = true;
   search.value = q;
   search.dispatchEvent(new Event("input", { bubbles: true }));
+  // The button that was pressed is gone now, and the next Tab should lead to the results.
+  if (!pointer) search.focus();
 });
 form.addEventListener("reset", () => setTimeout(() => (apply(), search.focus())));
 $("more").addEventListener("click", () => {

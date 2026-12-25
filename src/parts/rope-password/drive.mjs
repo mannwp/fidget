@@ -10,6 +10,7 @@ export const check = async (p) => {
   }
   await p.locator("button").press("Enter");
   assert.equal(await attr(p, "input", "type"), "text");
+  assert.equal(await attr(p, "button", "aria-label"), "Hide password", "its name holds the word on it");
   assert.equal(await p.inputValue("input"), "tin boat on a long lake");
 };
 

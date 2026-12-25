@@ -85,6 +85,8 @@ const url = `${site}${path}`;
         addEventListener("pagereveal", (e) => pair(e.viewTransition, globalThis.navigation?.activation?.from?.url));
       })();
     </script>
+    {/* Copying needs scripts. The text itself can still be selected. */}
+    <noscript><style is:inline>.round,.btn[data-copy],.copy .swapper{display:none!important}</style></noscript>
     <slot name="head" />
   </head>
   <body>
@@ -121,6 +123,9 @@ const url = `${site}${path}`;
       await navigator.clipboard.writeText(b.dataset.copy!);
     } catch {
       done = "no";
+      // Next best: select it, so that one key press or a long press copies it.
+      const words = b.querySelector("code") ?? b.parentElement!.querySelector("pre");
+      if (words) getSelection()!.selectAllChildren(words);
     }
     const text = done === "yes" ? "Copied" : "Couldn't copy";
     b.dataset.done = done;

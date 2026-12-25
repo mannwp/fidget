@@ -17,6 +17,8 @@ export const demoOf = (slug: string) => demos[`../parts/${slug}/demo.tsx`].repla
 const kB = (text: string) => (gzipSync(text).length / 1024).toFixed(1);
 export const sizeOf = (slug: string) => kB(codeOf(slug));
 export const sharedSize = (lib: "fidget" | "fidget-gl") => kB(libs[`../lib/${lib}.ts`]);
+/** The shared files one part needs, together. */
+export const sharedOf = (slug: string) => kB(filesOf(slug).slice(1).map((f) => f.content).join(""));
 export const exportName = (p: Part) => p.name.replaceAll(" ", "");
 
 export const site = (import.meta.env.SITE ?? "http://localhost:4321").replace(/\/$/, "");
@@ -97,7 +99,7 @@ Avoid it for: ${p.avoid}
 ${addCommand(p.slug)}
 \`\`\`
 
-This adds ${filesOf(p.slug).map((f) => `\`${f.path}\``).join(", ")}. To install by hand, copy the same files from the source JSON above.
+This adds ${filesOf(p.slug).map((f) => `\`${f.path}\``).join(", ")}. The command needs a project with shadcn set up, which uses Tailwind. The component uses neither, so you can also copy the same files by hand from the source JSON above. Imports start with \`@/\`, which stands for the folder that holds \`components\` and \`lib\`.
 
 ## Example
 

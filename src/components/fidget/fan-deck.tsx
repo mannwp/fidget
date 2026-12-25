@@ -35,8 +35,10 @@ export function FanDeck({ label, colors, value, defaultValue, onChange, name, di
   const turns = useRef<Spring[]>([]);
   const open = useRef(false);
   const over = useRef(-1);
-  const picked = Math.max(0, colors.findIndex((c) => c.name === now));
-  useReset(root, () => set(first));
+  const found = colors.findIndex((c) => c.name === now);
+  // With nothing chosen the deck is cut after the first strip.
+  const picked = Math.max(0, found);
+  useReset(root, () => value === undefined && set(first));
 
   /** Where strip `i` lies, in degrees. The deck is cut after the chosen strip: the rest lie together on either side. */
   const place = (i: number) => {
@@ -105,13 +107,13 @@ export function FanDeck({ label, colors, value, defaultValue, onChange, name, di
             style={lie(i, c)}
             onPointerEnter={enter(i)}
           >
-            <input type="radio" name={name ?? own} value={c.name} checked={i === picked} onChange={() => set(c.name)} />
+            <input type="radio" name={name ?? own} value={c.name} checked={i === found} onChange={() => set(c.name)} />
             <span>{c.name}</span>
           </label>
         ))}
         <b aria-hidden="true" />
       </div>
-      <output aria-hidden="true">{colors[picked]?.name}</output>
+      <output aria-hidden="true">{colors[found]?.name ?? "\u00a0"}</output>
     </fieldset>
   );
 }
@@ -127,6 +129,8 @@ const css = `
 .fg-fan span{position:absolute;z-index:1;left:7px;top:8px;right:5px;font-size:10.5px;font-weight:560;line-height:1.15;overflow-wrap:anywhere;color:#fff;color:oklch(from var(--paint) clamp(.24,(.66 - l)*999,.98) .02 h);user-select:none;-webkit-user-select:none}
 .fg-fan input{position:absolute;inset:0;margin:0;opacity:0;pointer-events:none}
 .fg-fan-strip:has(:focus-visible){outline:2px solid #14151a;outline-offset:2px}
+/* The colours are what is being chosen, so forced colours leave them alone. */
+@media (forced-colors:active){.fg-fan-deck{forced-color-adjust:none}.fg-fan-strip:has(:focus-visible){outline-color:Highlight}}
 .fg-fan b{position:absolute;z-index:100;left:50%;bottom:20px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:linear-gradient(#0000 7.6px,#2b2a28 0 10.4px,#0000 0) center/12px 18px no-repeat,conic-gradient(from 20deg,#8f8d88,#efeeea 12%,#a3a19c 25%,#74726d 38%,#d8d6d1 52%,#8d8b86 64%,#f3f2ee 77%,#8a8883 90%,#8f8d88);box-shadow:0 0 0 1px #56534e,0 1px 2px 1px #0005;rotate:-24deg}
 .fg-fan output{margin-top:18px;font-size:20px;font-weight:600;letter-spacing:-.02em}
 .fg-fan:disabled{opacity:.45}

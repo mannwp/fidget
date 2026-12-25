@@ -1,14 +1,14 @@
 // Renders a 1200x630 share image per component, mid-action, into public/og. Dev or preview server must be running.
-// usage: node scripts/og.mjs [slug...]   With names, only those are drawn, so a branch that adds a part leaves the rest alone.
-import { chromium } from "playwright";
+// usage: pnpm og [slug...]   With names, only those are drawn, so a branch that adds a part leaves the rest alone.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { catalog, drives } from "./parts.mjs";
-const base = process.env.BASE ?? "http://localhost:4321";
+import { chrome, site } from "./help.mjs";
+import { asked, catalog, drives, known } from "./parts.mjs";
+known();
+const base = await site();
 mkdirSync("public/og", { recursive: true });
 mkdirSync("public/thumb", { recursive: true });
-const browser = await chromium.launch({ channel: "chrome" });
-const only = process.argv.slice(2);
-const queue = catalog.filter((p) => !only.length || only.includes(p.slug));
+const browser = await chrome();
+const queue = catalog.filter((p) => !asked.length || asked.includes(p.slug));
 const total = queue.length;
 await Promise.all(Array.from({ length: 5 }, async () => {
   const page = await browser.newPage({ viewport: { width: 600, height: 315 }, deviceScaleFactor: 2, permissions: ["clipboard-write"] });
@@ -59,10 +59,10 @@ await Promise.all(Array.from({ length: 5 }, async () => {
     writeFileSync(`public/thumb/${slug}.webp`, Buffer.from(webp.split(",")[1], "base64"));
   }
 }));
-if (only.length) {
+if (asked.length) {
   await browser.close();
   console.log("wrote", total, "images");
-  process.exit(total === only.length ? 0 : 1);
+  process.exit();
 }
 const home = await browser.newPage({ viewport: { width: 1200, height: 630 } });
 await home.goto(base, { waitUntil: "load" });

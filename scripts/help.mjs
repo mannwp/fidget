@@ -1,5 +1,17 @@
 // Shared by scripts and by the drive.mjs of every part. `p` is always a Playwright page.
 import assert from "node:assert/strict";
+import { chromium } from "playwright";
+
+/** Ends a script with one plain line. */
+export const stop = (why) => { console.error(why); process.exit(1); };
+/** The installed Chrome. */
+export const chrome = (options) => chromium.launch({ channel: "chrome", ...options }).catch((e) => stop(/is not found/.test(e.message) ? "This needs Google Chrome, which is not installed: https://www.google.com/chrome/" : e.message));
+/** The address of the running site. */
+export const site = async () => {
+  const base = process.env.BASE ?? "http://localhost:4321";
+  await fetch(base).catch(() => stop(`Nothing answers at ${base}. Run \`pnpm dev\` in another terminal, or set BASE if it chose another port.`));
+  return base;
+};
 
 /** Tries again until it stops throwing. */
 export const eventually = async (fn, ms = 4500) => {

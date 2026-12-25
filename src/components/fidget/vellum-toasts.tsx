@@ -121,7 +121,13 @@ function Sheet({ sheet, depth, held }: { sheet: VellumToast & { gone?: boolean }
           <strong>{sheet.title}</strong>
           {sheet.detail && <span>{sheet.detail}</span>}
         </p>
-        <button type="button" aria-label={`Dismiss: ${sheet.title}`} onClick={() => dismiss(sheet.id)}>
+        <button type="button" aria-label={`Dismiss: ${sheet.title}`} onClick={(e) => {
+            // The focus would be lost with the sheet, so a keyboard moves on to the next one.
+            const all = [...e.currentTarget.closest("section")!.querySelectorAll<HTMLElement>(".fg-vellum-sheet:not([data-gone]) button")].filter((b) => getComputedStyle(b).visibility === "visible");
+            const i = all.indexOf(e.currentTarget);
+            if (e.currentTarget.matches(":focus-visible")) (all[i + 1] ?? all[i - 1])?.focus();
+            dismiss(sheet.id);
+          }}>
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 6l8 8M14 6l-8 8" /></svg>
         </button>
       </div>

@@ -8,12 +8,16 @@ You need Node 22.18 or newer, pnpm and Google Chrome.
 pnpm install
 pnpm dev      # http://localhost:4321
 pnpm check    # types
-pnpm test     # production build, then every behaviour check in Chrome
+pnpm test     # production build, then every behaviour check in Chrome: about a minute, or two with four cores
 ```
+
+`pnpm test mercury-switch` builds and runs only the checks with that in their name, and takes several names. A failed run ends with the command that repeats what failed. If something you did not touch fails, run that first: a few checks watch the clock, and a busy machine can trip them.
+
+The build says that `SITE_URL` and a few details are missing. That is fine here.
 
 ## Fixing something
 
-Add a check that fails without your fix. Checks for one component go in `src/parts/<slug>/drive.mjs`, checks for the site in `scripts/test.mjs`.
+Add a check that fails without your fix. Checks for one component go in `src/parts/<slug>/drive.mjs`, checks for the site in `scripts/test.mjs`. If it moves, `pnpm film <slug>` saves a sheet of pictures to `.shots/<slug>.png` while `pnpm dev` runs.
 
 ## Adding a component
 

@@ -10,6 +10,11 @@ export interface FerrofluidButtonProps extends ButtonHTMLAttributes<HTMLButtonEl
   range?: number;
 }
 
+/** The pointer on the button, before any zoom of the page around it. */
+const spot = (e: { clientX: number; clientY: number }, el: HTMLElement) => {
+  const [b, z] = [el.getBoundingClientRect(), el.currentCSSZoom ?? 1];
+  return { x: (e.clientX - b.left) / z, y: (e.clientY - b.top) / z };
+};
 
 /** A call to action poured from ferrofluid. Your pointer is the magnet. */
 export function FerrofluidButton({ reach = 24, range = 90, children, className, type = "button", ...rest }: FerrofluidButtonProps) {
@@ -51,11 +56,9 @@ export function FerrofluidButton({ reach = 24, range = 90, children, className, 
       const far = Math.hypot(Math.max(b.left - e.clientX, 0, e.clientX - b.right), Math.max(b.top - e.clientY, 0, e.clientY - b.bottom));
       const to = far < range && !root.current!.matches(":disabled") ? Math.pow(1 - far / range, 1.25) : 0;
       if (!to && !want.current.pull) return;
-      if (pull.current.x < 0.02) {
-        x.current.x = e.clientX - b.left;
-        y.current.x = e.clientY - b.top;
-      }
-      want.current = { ...want.current, x: e.clientX - b.left, y: e.clientY - b.top, pull: to };
+      const at = spot(e, root.current!);
+      if (pull.current.x < 0.02) [x.current.x, y.current.x] = [at.x, at.y];
+      want.current = { ...want.current, ...at, pull: to };
       wake();
     };
     const gone = () => {
@@ -80,9 +83,9 @@ export function FerrofluidButton({ reach = 24, range = 90, children, className, 
     also?.(e);
     want.current.press = to;
     if (to) {
-      const b = e.currentTarget.getBoundingClientRect();
-      x.current.x = want.current.x = e.clientX - b.left;
-      y.current.x = want.current.y = e.clientY - b.top;
+      const at = spot(e, e.currentTarget);
+      Object.assign(want.current, at);
+      [x.current.x, y.current.x] = [at.x, at.y];
     } else if (press.current.x > 0.2 && !calm()) rings.current = [0, ...rings.current.slice(0, 2)];
     if (e.pointerType === "touch") want.current.pull = to;
     wake();

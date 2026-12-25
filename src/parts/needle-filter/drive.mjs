@@ -9,6 +9,9 @@ export const check = async (p) => {
   await p.getByLabel("Dogs").press("Space");
   await says(p, "3 of 4");
   assert.equal(await left(p), "Mill Ridge Canal");
+  await p.emulateMedia({ forcedColors: "active" });
+  await eventually(async () => assert.equal(await p.evaluate(() => new Set([...document.querySelectorAll(".fg-needle input")].map((el) => getComputedStyle(el).backgroundColor)).size), 2, "a filter that is on looks different in high contrast"));
+  await p.emulateMedia({ forcedColors: null });
   // A second needle takes more away. A card has to be notched for both.
   await p.getByLabel("Flat").press("Space");
   await says(p, "2 of 4");
@@ -22,6 +25,10 @@ export const check = async (p) => {
   for (const f of ["Views", "Flat", "Dogs"]) await p.getByLabel(f).press("Space");
   await says(p, "All 4");
   assert.equal(await left(p), "Mill Ridge Canal Old");
+  // On a right-to-left page the count is at the other end, not on top of the name.
+  await p.evaluate(() => (document.documentElement.dir = "rtl"));
+  const [name, count] = await p.evaluate(() => ["legend", "[role=status]"].map((q) => { const r = document.createRange(); r.selectNodeContents(document.querySelector(`.fg-needle ${q}`)); return r.getBoundingClientRect(); }).map((r) => [r.left, r.right]));
+  assert.ok(count[1] < name[0], `the count at ${count} covers the name at ${name}`);
 };
 
 export const pose = async (p) => { await p.click("text=Dogs"); await p.mouse.move(5, 5); await p.waitForTimeout(1100); };

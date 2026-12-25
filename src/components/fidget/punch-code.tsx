@@ -76,15 +76,18 @@ export function PunchCode({ label, length = 6, value, onChange, onComplete, erro
           ref={input}
           id={id}
           value={now}
-          aria-invalid={!!error}
-          aria-describedby={`${own}-said`}
+          aria-invalid={!!error || rest["aria-invalid"]}
+          aria-describedby={[rest["aria-describedby"], `${own}-said`].filter(Boolean).join(" ")}
           onSelect={(e) => {
             end();
             rest.onSelect?.(e);
           }}
           onChange={(e) => {
             // Codes are often pasted with spaces or a dash.
-            const next = e.target.value.replace(/\D/g, "").slice(0, length);
+            const all = e.target.value.replace(/\D/g, "");
+            // A whole code pasted after a few digits takes their place.
+            const added = all.startsWith(now) ? all.slice(now.length) : all;
+            const next = (added.length >= length ? added : all).slice(0, length);
             set(next);
             if (next.length === length && next !== now) onComplete?.(next);
           }}
@@ -96,7 +99,7 @@ export function PunchCode({ label, length = 6, value, onChange, onComplete, erro
 }
 
 const css = `
-.fg-punch{display:grid;gap:12px;justify-items:start;width:max-content;max-width:100%;--lamp:#ffe7b0}
+.fg-punch{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;justify-items:start;width:max-content;max-width:100%;--lamp:#ffe7b0}
 .fg-punch[data-light=full]{--lamp:#fffdf4}
 .fg-punch[data-light=wrong]{--lamp:#ff8f78}
 .fg-punch label{font-size:15px}

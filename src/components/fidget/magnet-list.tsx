@@ -238,7 +238,7 @@ const css = `
 .fg-mag{position:relative;isolation:isolate;width:340px;max-width:100%;color:#17181b}
 .fg-mag ul{position:relative;display:grid;gap:${GAP}px;margin:0;padding:0;list-style:none}
 /* Printed vinyl on a sheet of rubber magnet, whose dark edge shows below. */
-.fg-mag li{position:relative;display:flex;align-items:center;gap:12px;min-height:48px;padding:0 0 0 16px;border-radius:3px;background:#fff;box-shadow:0 0 0 1px #17181b1a,0 4px 0 #2b2c30;font-size:16px;line-height:1.3;cursor:grab;user-select:none;-webkit-user-select:none}
+.fg-mag li{position:relative;display:flex;align-items:center;gap:12px;min-height:48px;padding:0;padding-inline-start:16px;border-radius:3px;background:#fff;box-shadow:0 0 0 1px #17181b1a,0 4px 0 #2b2c30;font-size:16px;line-height:1.3;cursor:grab;user-select:none;-webkit-user-select:none}
 .fg-mag li::before{content:"";position:absolute;inset:3px 1px -4px;z-index:-1;border-radius:inherit;box-shadow:0 18px 22px -2px #0000007a;opacity:var(--fg-mag-lift,0);pointer-events:none}
 .fg-mag li[data-held]{cursor:grabbing}
 .fg-mag span{flex:1;min-width:0;padding:8px 0;overflow-wrap:anywhere}
@@ -250,4 +250,5 @@ const css = `
 .fg-mag[data-hand] button{outline:none!important}
 .fg-mag-said{position:absolute;width:1px;height:1px;padding:0!important;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media (hover:hover){.fg-mag li:hover svg{opacity:.85}}
+@media (forced-colors:active){.fg-mag li[data-held]{outline:2px solid}}
 `;

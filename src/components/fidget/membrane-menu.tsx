@@ -1,5 +1,5 @@
 "use client";
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { spring, useLoop, type Spring } from "@/lib/fidget";
 import { shade } from "@/lib/fidget-gl";
 
@@ -70,10 +70,20 @@ export function MembraneMenu({ children, items, rubber = "#2a2b30", className }:
     const z = p.currentCSSZoom ?? 1;
     const [w, h] = [p.offsetWidth * z, p.offsetHeight * z];
     const below = b.bottom + 8 + h < innerHeight || b.top < h + 8;
-    p.style.top = `${(below ? b.bottom + 8 : b.top - 8 - h) / z}px`;
+    p.style.top = `${Math.max(8, Math.min(below ? b.bottom + 8 : b.top - 8 - h, innerHeight - h - 8)) / z}px`;
     p.style.left = `${Math.max(8, Math.min(b.left, innerWidth - w - 8)) / z}px`;
     p.style.transformOrigin = `${Math.min(b.width, w) / 2 / z}px ${below ? "0" : "100%"}`;
   };
+  useEffect(() => {
+    if (!open) return;
+    place(); // The page may have moved since it was opened.
+    addEventListener("scroll", place, true);
+    addEventListener("resize", place);
+    return () => {
+      removeEventListener("scroll", place, true);
+      removeEventListener("resize", place);
+    };
+  }, [open]);
   const show = (last = false) => {
     if (!panel.current?.matches(":popover-open")) panel.current?.showPopover();
     place();
@@ -108,6 +118,7 @@ export function MembraneMenu({ children, items, rubber = "#2a2b30", className }:
     <>
       <button
         ref={button}
+        id={`${id}b`}
         type="button"
         className={`fg-memb ${className ?? ""}`}
         aria-haspopup="menu"
@@ -137,7 +148,7 @@ export function MembraneMenu({ children, items, rubber = "#2a2b30", className }:
         id={id}
         role="menu"
         popover="auto"
-        aria-label={typeof children === "string" ? children : undefined}
+        aria-labelledby={`${id}b`}
         className="fg-memb-sheet"
         style={{ backgroundColor: rubber }}
         onKeyDown={keys}

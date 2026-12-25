@@ -157,7 +157,8 @@ export function ForeEdge({ label, pages, page, defaultPage = 1, onChange, href, 
         if (!off && !e.metaKey && !e.ctrlKey && !e.shiftKey) set(to);
       },
     };
-    return href ? <a {...all} href={off ? undefined : href(to)}>{inside}</a> : <button {...all} type="button">{inside}</button>;
+    // A link without an address loses the focus, so at either end it says itself what it is.
+    return href ? <a {...all} {...(off ? { role: "link", tabIndex: 0 } : { href: href(to) })}>{inside}</a> : <button {...all} type="button">{inside}</button>;
   };
   const arrow = <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
   return (

@@ -1,5 +1,5 @@
 "use client";
-import { useRef } from "react";
+import { useId, useRef } from "react";
 import { calm, clamp, fit, spring, useLoop, useValue, type Spring } from "@/lib/fidget";
 
 export interface DandelionLikeProps {
@@ -30,6 +30,7 @@ const SEEDS = Array.from({ length: MANY }, (_, i) => {
 /** A like button that is a dandelion clock. Press it and the seeds go. Take it back and they grow again. */
 export function DandelionLike({ label, liked, defaultLiked = false, onChange, count, disabled, className }: DandelionLikeProps) {
   const [on, set] = useValue(liked, defaultLiked, onChange);
+  const id = useId();
   const root = useRef<HTMLButtonElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   // Every seed keeps its own state, so a click changes where it goes next and never where it is.
@@ -147,10 +148,10 @@ export function DandelionLike({ label, liked, defaultLiked = false, onChange, co
     wake();
   };
   return (
-    <button ref={root} type="button" aria-label={label} aria-pressed={on} disabled={disabled} className={`fg-dandy ${className ?? ""}`} onClick={() => set(!on)} onPointerEnter={(e) => e.pointerType === "mouse" && sway(0.22)()} onPointerLeave={sway(0)}>
+    <button ref={root} type="button" aria-label={label} aria-describedby={count === undefined ? undefined : id} aria-pressed={on} disabled={disabled} className={`fg-dandy ${className ?? ""}`} onClick={() => set(!on)} onPointerEnter={(e) => e.pointerType === "mouse" && sway(0.22)()} onPointerLeave={sway(0)}>
       <style href="fg-dandy" precedence="fidget">{css}</style>
       <canvas ref={canvas} aria-hidden="true" />
-      {count !== undefined && <span aria-hidden="true">{(count + (on ? 1 : 0)).toLocaleString("en")}</span>}
+      {count !== undefined && <span id={id} aria-hidden="true">{(count + (on ? 1 : 0)).toLocaleString("en")}</span>}
     </button>
   );
 }

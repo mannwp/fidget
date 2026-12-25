@@ -8,10 +8,10 @@ const list = types.map((t) => `### ${t}\n\n${catalog.filter((p) => p.type === t)
 
 const when = `Use Fidget when a React 19 screen needs one or two controls that people will remember: a switch, slider, date range picker, progress bar, loader, toast, tabs, stepper or button that should feel special. It suits landing pages, onboarding, settings with one important choice, and finished states.
 
-Do not use it for whole forms, dense tables or long lists, for projects that are not React, or where the person asked for something plain. There is no modal, dropdown, tooltip or table here.`;
+Do not use it for whole forms, dense tables or long lists, for projects that are not React, or where the person asked for something plain. There is no select box or data table here.`;
 
 const how = `1. Pick by role from the list, then read that component's markdown page. It has the props, an example, the keyboard behaviour and when to avoid it.
-2. Install it with \`npx shadcn@latest add ${site}/r/<slug>.json\`. The files go into \`components/fidget\` and \`lib\`. No Tailwind is needed: styles ship inside the component.
+2. Install it with \`npx shadcn@latest add ${site}/r/<slug>.json\`. The files go into \`components/fidget\` and \`lib\`. The command needs a project with shadcn set up, which uses Tailwind. The components use neither, because styles ship inside them, so you can also copy the files by hand from the same address. Imports start with \`@/\`, which stands for the folder that holds \`components\` and \`lib\`.
 3. Wire it to the state that is already there, and keep the existing labels. Everything under Inputs works controlled or uncontrolled.
 4. Do not add your own reduced motion or off-screen handling. The components already do both.`;
 

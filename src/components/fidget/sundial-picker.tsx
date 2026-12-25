@@ -42,10 +42,15 @@ export function SundialPicker({ label, value, defaultValue = "10:00", onChange, 
   const [now, set] = useValue(value, defaultValue, onChange);
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [lo, hi, at] = [minutes(min), minutes(max), minutes(now)];
+  const lo = minutes(min);
+  // Without a step it moves by the minute, as the input in it does.
+  const by = step > 0 ? step : 1;
+  // The last choice, which can be before `max`.
+  const hi = lo + Math.max(0, Math.floor((minutes(max) - lo) / by)) * by;
+  const at = clamp(minutes(now), lo, hi);
   const sun = useRef<Spring>({ x: at, v: 0 });
   const cuts = useRef<Texture | null>(null);
-  useReset(root, () => set(defaultValue));
+  useReset(root, () => value === undefined && set(defaultValue));
 
   const wake = useLoop(
     root,
@@ -78,7 +83,7 @@ export function SundialPicker({ label, value, defaultValue = "10:00", onChange, 
     const theta = clamp(Math.atan2(e.clientX - b.left - b.width / 2, b.top + b.height * FOOT - e.clientY), -Math.PI / 2, Math.PI / 2);
     const H = Math.atan2(Math.sin(theta), Math.cos(theta) * Math.sin(LAT));
     const m = 720 + (H / Math.PI) * 720;
-    set(clock(clamp(lo + Math.round((m - lo) / step) * step, lo, hi)));
+    set(clock(clamp(lo + Math.round((m - lo) / by) * by, lo, hi)));
   };
   return (
     <div ref={root} className={`fg-sundial ${className ?? ""}`} data-disabled={disabled || undefined}>

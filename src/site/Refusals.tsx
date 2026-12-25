@@ -50,7 +50,7 @@ export default function Refusals() {
       <div id="ink"><WetSignature label="Ink" ink={b ? "#ff0000" : "#23346b"} /></div>
       <ReelPlayer src={`/demo/tape-loop.mp3${b ? "?next" : ""}`} title="Tape" onPlaying={log("playing")} />
       <button type="button" id="open" onClick={() => setOpen(true)}>Open</button>
-      <FoldedLetter open={open} onClose={() => setOpen(false)} title="Sure?">
+      <FoldedLetter open={open} onClose={() => (log("close")(), setOpen(false))} title="Sure?">
         <button type="button" id="pay" onClick={() => (log("pay")(), setOpen(false))}>Pay</button>
       </FoldedLetter>
       <TicketStub action="Tear" onConfirm={log("ticket")}>Once</TicketStub>

@@ -45,6 +45,7 @@ const [TOP, PINS, FOOT, SIDE] = [34, 0.42, 32, 14];
 export function GaltonChart({ data, label, each, format = (v) => v.toLocaleString("en"), accent = "#e5391f", className }: GaltonChartProps) {
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const names = useRef<HTMLOListElement>(null);
   const time = useRef(0);
   const made = useRef<{ key: string; beads: Bead[]; across: number; tall: number; end: number }>({ key: "", beads: [], across: 1, tall: 1, end: 0 });
   const tall = useRef<Spring>({ x: NaN, v: 0 });
@@ -109,6 +110,10 @@ export function GaltonChart({ data, label, each, format = (v) => v.toLocaleStrin
       const { g, w, h } = f;
       g.clearRect(0, 0, w, h);
       const bin = (w - SIDE * 2) / n;
+      // As many names as there is room for, and always the one being read.
+      g.font = getComputedStyle(names.current!).font;
+      const every = Math.ceil((Math.max(...data.map((d) => g.measureText(d.label).width)) + 6) / bin);
+      [...names.current!.children].forEach((li, i) => li.toggleAttribute("data-off", i !== at && (i % every > 0 || (at !== null && Math.abs(i - at) < every))));
       const floor = h - FOOT;
       const top = h * PINS;
       const rows = n - 1;
@@ -202,13 +207,14 @@ export function GaltonChart({ data, label, each, format = (v) => v.toLocaleStrin
   };
   const read = data[at ?? 0];
   const total = data.reduce((sum, d) => sum + (d.value || 0), 0);
-  if (!read) return null;
+  // The same box while the data is on its way, so that the loop has it to watch and the page does not jump.
+  if (!read) return <div ref={root} role="img" aria-label={label} className={`fg-galton ${className ?? ""}`}><style href="fg-galton" precedence="fidget">{css}</style></div>;
   return (
     <div ref={root} className={`fg-galton ${className ?? ""}`} onPointerDown={aim} onPointerMove={aim} onPointerLeave={() => setAt((was) => (root.current?.contains(document.activeElement) ? was : null))}>
       <style href="fg-galton" precedence="fidget">{css}</style>
       <canvas ref={canvas} aria-hidden="true" />
       <input type="range" aria-label={label} min={0} max={n - 1} value={at ?? 0} aria-valuetext={`${read.label}: ${format(read.value)}`} onChange={(e) => setAt(+e.target.value)} onFocus={() => setAt((was) => was ?? 0)} onBlur={() => setAt(null)} />
-      <ol aria-hidden="true">{data.map((d, i) => <li key={i} data-on={i === at || undefined}>{d.label}</li>)}</ol>
+      <ol ref={names} aria-hidden="true">{data.map((d, i) => <li key={i} data-on={i === at || undefined}>{d.label}</li>)}</ol>
       <output aria-hidden="true"><b>{format(at === null ? total : read.value)}</b>{at === null ? "in all" : `${Math.round((read.value / (total || 1)) * 100)}%`}</output>
     </div>
   );
@@ -263,8 +269,9 @@ const css = `
 .fg-galton input{appearance:none;position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}
 .fg-galton:has(:focus-visible){outline:2px solid currentColor;outline-offset:4px}
 .fg-galton ol{position:absolute;inset:auto 14px 8px;display:flex;height:20px;margin:0;padding:0;list-style:none;font-size:14px;line-height:20px;text-align:center;pointer-events:none}
-.fg-galton li{flex:1 1 0;min-width:0;white-space:nowrap;opacity:.66;font-variant-numeric:tabular-nums}
+.fg-galton li{flex:1 1 0;display:flex;justify-content:center;min-width:0;white-space:nowrap;opacity:.66;font-variant-numeric:tabular-nums}
 .fg-galton li[data-on]{opacity:1;font-weight:620}
+.fg-galton li[data-off]{visibility:hidden}
 .fg-galton output{position:absolute;left:20px;top:20px;display:grid;gap:5px;font-size:14px;line-height:1;pointer-events:none;font-variant-numeric:tabular-nums}
 .fg-galton b{font-size:26px;font-weight:620;letter-spacing:-.02em}
 `;

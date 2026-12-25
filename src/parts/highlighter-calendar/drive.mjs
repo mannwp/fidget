@@ -2,6 +2,14 @@ import assert from "node:assert/strict";
 import { eventually, key, sharp } from "../../../scripts/help.mjs";
 
 export const check = async (p) => {
+  // It keeps its width in a page that does not count padding as part of it.
+  await p.addStyleTag({ content: "*{box-sizing:content-box}" });
+  assert.equal((await p.locator(".fg-high").boundingBox()).width, 352);
+  await p.evaluate(() => document.head.lastElementChild.remove());
+  // In high contrast the ink keeps its own colour, or it would cover the dates.
+  await p.emulateMedia({ forcedColors: "active" });
+  assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector(".fg-high-days canvas")).color), "rgb(255, 230, 0)");
+  await p.emulateMedia({ forcedColors: null });
   await key(p, "[aria-label*='11 March'], [aria-label*='March 11']", "Enter");
   const on = (day) => eventually(async () => assert.match(await p.evaluate(() => document.activeElement.ariaLabel ?? ""), new RegExp(`\\b${day}\\b`)));
   await p.keyboard.press("ArrowDown");

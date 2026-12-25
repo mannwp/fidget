@@ -15,6 +15,7 @@
     "preview": "astro preview",
     "check": "tsc --noEmit",
     "test": "astro build && node scripts/test.mjs",
+    "film": "node scripts/film.mjs",
     "og": "node scripts/og.mjs"
   },
   "dependencies": {

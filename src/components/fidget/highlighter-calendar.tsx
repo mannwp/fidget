@@ -208,7 +208,7 @@ function stroke(g: CanvasRenderingContext2D, x0: number, x1: number, y: number, 
 }
 
 const css = `
-.fg-high{width:352px;max-width:100%;padding:20px 20px 18px;border-radius:16px;background:#fff;color:#17191d;box-shadow:0 0 0 .5px #1d222b26,0 1px 2px #1d222b14,0 24px 48px -28px #1d222b59}
+.fg-high{box-sizing:border-box;width:352px;max-width:100%;padding:20px 20px 18px;border-radius:16px;background:#fff;color:#17191d;box-shadow:0 0 0 .5px #1d222b26,0 1px 2px #1d222b14,0 24px 48px -28px #1d222b59}
 .fg-high header{display:flex;align-items:center;gap:2px;padding:0 0 10px 8px}
 .fg-high header strong{flex:1;font-size:17px;font-weight:620;letter-spacing:-.01em}
 .fg-high header button{appearance:none;display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:10px;background:none;color:inherit;cursor:pointer}
@@ -220,4 +220,6 @@ const css = `
 .fg-high-days button{appearance:none;height:40px;padding:0;border:0;background:none;color:inherit;font-family:inherit;font-size:15px;font-weight:480;font-variant-numeric:tabular-nums;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .fg-high button:focus-visible{outline:2px solid #17191d;outline-offset:-3px;border-radius:9px}
 @media (hover:hover){.fg-high header button:hover{background:#17191d0d}}
+/* With the colours of the system the ink would be as dark as the dates under it. */
+@media (forced-colors:active){.fg-high-days canvas{forced-color-adjust:none}}
 `;

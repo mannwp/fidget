@@ -57,8 +57,8 @@ export function RopePassword({ label, value, defaultValue = "", onChange, rate =
       <style href="fg-rope" precedence="fidget">{css}</style>
       <label htmlFor={id}>{label}</label>
       <div className="fg-rope-line">
-        <input autoComplete="new-password" spellCheck={false} autoCapitalize="none" {...rest} ref={input} id={id} type={shown ? "text" : "password"} value={now} onChange={(e) => set(e.target.value)} aria-describedby={`${own}-word`} />
-        <button type="button" aria-pressed={shown} aria-label="Show password" onClick={() => setShown(!shown)}>{shown ? "Hide" : "Show"}</button>
+        <input autoComplete="new-password" spellCheck={false} autoCapitalize="none" {...rest} ref={input} id={id} type={shown ? "text" : "password"} value={now} onChange={(e) => set(e.target.value)} aria-describedby={[rest["aria-describedby"], `${own}-word`].filter(Boolean).join(" ")} />
+        <button type="button" aria-label={shown ? "Hide password" : "Show password"} onClick={() => setShown(!shown)}>{shown ? "Hide" : "Show"}</button>
         <canvas ref={canvas} aria-hidden="true" />
       </div>
       <output id={`${own}-word`} htmlFor={id}>{level ? words[level - 1] : ""}</output>

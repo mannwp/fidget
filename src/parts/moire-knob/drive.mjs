@@ -14,9 +14,13 @@ export const check = async (p) => {
   await to(0);
   await p.mouse.down();
   await is("50");
+  // A second finger that comes and goes does not end the turn.
+  await p.evaluate(() => document.querySelector(".fg-moire").dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 99 })));
   for (const deg of [40, 80, 120, 149, 175, 200]) await to(deg);
   await p.mouse.up();
   await is("100");
+  await p.keyboard.press("ArrowLeft");
+  await is("99");
 };
 
 export const pose = async (p) => { await p.locator(input).fill("70"); await p.locator(input).blur(); await p.waitForTimeout(900); };

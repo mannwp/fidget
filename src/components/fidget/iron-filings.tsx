@@ -24,7 +24,8 @@ type Filing = { hx: number; hy: number; x: number; y: number; a: number; s: numb
 
 /** A segmented control with a bar magnet under the selection. The filings trace its field. */
 export function IronFilings({ label, options, value, defaultValue, onChange, name, density = 2.6, className }: IronFilingsProps) {
-  const [now, set] = useValue(value, defaultValue ?? options[0].value, onChange);
+  const first = defaultValue ?? options[0]?.value ?? "";
+  const [now, set] = useValue(value, first, onChange);
   const at = options.findIndex((o) => o.value === now);
   const words = options.map((o) => o.label).join();
   const id = useId();
@@ -45,12 +46,13 @@ export function IronFilings({ label, options, value, defaultValue, onChange, nam
       if (!cell) return false;
       const goal = cell.offsetLeft + cell.offsetWidth / 2;
       if (!placed.current) x.current.x = goal;
+      const rate = placed.current && !calm() ? dt : 10;
       let moving = spring(x.current, goal, 130, 15, dt, 0.05);
-      half.current += (cell.offsetWidth / 2 - half.current) * (placed.current ? clamp(dt * 12, 0, 1) : 1);
+      half.current += (cell.offsetWidth / 2 - half.current) * clamp(rate * 12, 0, 1);
+      if (Math.abs(cell.offsetWidth / 2 - half.current) > 0.1) moving = true;
       const { h } = area.current;
       const my = h / 2;
       const [ax, bx] = [x.current.x - half.current + 6, x.current.x + half.current - 6];
-      const rate = placed.current && !calm() ? dt : 10;
       for (const f of dust.current) {
         const [d1x, d1y, d2x, d2y] = [f.x - ax, f.y - my, f.x - bx, f.y - my];
         const r1 = d1x * d1x + d1y * d1y + 120;
@@ -119,8 +121,10 @@ export function IronFilings({ label, options, value, defaultValue, onChange, nam
     },
   );
   useEffect(() => {
+    // Kept here, because the observer can still call once after React has cleared the ref.
+    const box = root.current!;
     const lay = () => {
-      const { clientWidth: w, clientHeight: h } = root.current!;
+      const { clientWidth: w, clientHeight: h } = box;
       area.current = { w, h };
       const quiet = cells.current.flatMap((el) => {
         const t = el?.querySelector("span");
@@ -141,13 +145,13 @@ export function IronFilings({ label, options, value, defaultValue, onChange, nam
       wake();
     };
     lay();
-    const ro = new ResizeObserver(() => (root.current!.clientWidth !== area.current.w || root.current!.clientHeight !== area.current.h) ? lay() : wake());
-    ro.observe(root.current!);
+    const ro = new ResizeObserver(() => (box.clientWidth !== area.current.w || box.clientHeight !== area.current.h) ? lay() : wake());
+    ro.observe(box);
     for (const el of cells.current) if (el) ro.observe(el);
     return () => ro.disconnect();
   }, [density, words, wake]);
 
-  useReset(root, () => value === undefined && set(defaultValue ?? options[0].value));
+  useReset(root, () => value === undefined && set(first));
 
   return (
     <div ref={root} role="radiogroup" aria-label={label} className={`fg-iron ${className ?? ""}`}>
@@ -179,4 +183,5 @@ const css = `
 .fg-iron input:focus-visible{outline:3px solid currentColor;outline-offset:4px}
 .fg-iron-magnet[style*=visible]~label:has(:checked) span{color:#fff}
 @media (max-width:420px){.fg-iron label{padding:12px 16px;font-size:15px}}
+@media (forced-colors:active){.fg-iron-magnet{outline:2px solid}}
 `;

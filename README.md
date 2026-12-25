@@ -10,10 +10,12 @@ Underneath, each one is an ordinary control: a toggle, a slider, a date range pi
 
 <!-- TODO: once the site is live, put its address here and show the install command: npx shadcn@latest add https://<domain>/r/mercury-switch.json -->
 
-Run the site (below), open a component and copy its install command. It works with the shadcn CLI and needs no Tailwind. Or copy the files by hand:
+In a project with shadcn set up, which uses Tailwind, run the site (below), open a component and run its install command. The components use neither, so in any other project copy the files by hand:
 
 1. `src/components/fidget/<name>.tsx` to `components/fidget/` in your project
 2. `src/lib/fidget.ts` to `lib/`, and `src/lib/fidget-gl.ts` too if the component imports it
+
+Imports start with `@/`, which stands for the folder that holds `components` and `lib`.
 
 ```tsx
 import { MercurySwitch } from "@/components/fidget/mercury-switch";
@@ -31,7 +33,8 @@ You need Node 22.18 or newer, pnpm, and Google Chrome for the tests.
 pnpm install
 pnpm dev             # http://localhost:4321
 pnpm check           # types
-pnpm test            # production build, then every behaviour check
+pnpm test [name...]  # production build, then every behaviour check, or those with a name in them
+pnpm film [name...]  # play demos and save pictures of them to .shots/ (dev server running)
 pnpm og [name...]    # redraw share images and thumbnails (dev server running)
 ```
 

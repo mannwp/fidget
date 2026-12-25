@@ -91,7 +91,7 @@ export function FoggedSecret({ label, lines, columns = 2, fogs = 7, className }:
         moving = true;
       }
       if (!shown) {
-        const loss = dt / (hurry.current ? 1.4 : fogs);
+        const loss = hurry.current && calm() ? Infinity : dt / (hurry.current ? 1.4 : fogs);
         for (let i = 0; i < data.length; i++)
           if (data[i] > 0) {
             data[i] = Math.max(0, data[i] - loss * pace.current[i]);
@@ -187,7 +187,8 @@ export function FoggedSecret({ label, lines, columns = 2, fogs = 7, className }:
 
   const at = (e: React.PointerEvent) => {
     const b = root.current!.getBoundingClientRect();
-    return { x: e.clientX - b.left, y: e.clientY - b.top };
+    const z = root.current!.currentCSSZoom ?? 1;
+    return { x: (e.clientX - b.left) / z, y: (e.clientY - b.top) / z };
   };
   return (
     <div
